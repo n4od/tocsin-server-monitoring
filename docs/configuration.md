@@ -25,6 +25,7 @@ which is what the systemd unit invokes.
 | `log_format` | `TOCSIN_LOG_FORMAT` | `text` | `text` or `json` |
 | `tls.enabled` | `TOCSIN_TLS_ENABLED` | `false` | Serve HTTPS |
 | `tls.acme` | `TOCSIN_TLS_ACME` | `false` | Obtain a certificate automatically |
+| `tls.acme_staging` | `TOCSIN_TLS_ACME_STAGING` | `false` | Use Let's Encrypt staging (verification only) |
 | `tls.domain` | `TOCSIN_TLS_DOMAIN` | empty | Required with ACME |
 | `tls.email` | `TOCSIN_TLS_EMAIL` | empty | Optional ACME account email |
 | `tls.cert_file` | `TOCSIN_TLS_CERT_FILE` | empty | Required without ACME |
@@ -49,6 +50,8 @@ which is what the systemd unit invokes.
 | `retention.raw` | `TOCSIN_RETENTION_RAW` | `48h` | Must be < `retention.minute` |
 | `retention.minute` | `TOCSIN_RETENTION_MINUTE` | `720h` (30d) | Must be < `retention.hour` |
 | `retention.hour` | `TOCSIN_RETENTION_HOUR` | `8760h` (1y) | Long-term history |
+| `status.enabled` | `TOCSIN_STATUS_ENABLED` | `false` | Public read-only `/status` page |
+| `status.title` | `TOCSIN_STATUS_TITLE` | `Service status` | Page heading (max 120 characters) |
 
 Durations accept Go syntax (`30s`, `15m`, `48h`, `720h`) or a bare integer,
 which is interpreted as seconds. Negative durations are rejected.
@@ -81,6 +84,13 @@ tls:
 ACME needs a DNS A/AAAA record pointing at the host and inbound TCP 80 and
 443. The systemd unit grants `CAP_NET_BIND_SERVICE` so it can bind 443 without
 running as root.
+
+While validating DNS and firewall rules, set `tls.acme_staging: true` to use
+Let's Encrypt's staging CA. Its certificates are not browser-trusted, but the
+protocol path is identical and there are no production rate limits. Staging
+certificates are cached in `<data_dir>/acme-staging/`, separate from production
+certificates. See [upgrades.md](upgrades.md#acme-verification) for the full
+checklist and proxy configuration.
 
 ### Hub and agents
 
@@ -216,6 +226,9 @@ Startup fails with a descriptive error when:
 - `auth.login_max_attempts` is neither `0` (disabled) nor between 3 and 100
 - `auth.login_window` or `auth.lockout` is below 10 seconds
 - TLS is enabled without either ACME + domain or a certificate/key pair
+- `tls.acme_staging` is set without `tls.acme`
+- the ACME domain is an IP address, contains a scheme/port/path, lacks a dot,
+  or has a malformed DNS label
 - `tls.min_version` is not `1.2` or `1.3`
 - retention windows are non-positive or not strictly increasing
   (`raw < minute < hour`)
@@ -223,6 +236,32 @@ Startup fails with a descriptive error when:
 - `alerts.deadman_every` is outside 10s–24h
 - `alerts.deadman_url` is set but is not an absolute http(s) URL
 - `alerts.quiet_hours` is not a valid `HH:MM-HH:MM` window
+- `status.title` is longer than 120 characters
+
+## Public status page
+
+The status page is off by default because it publishes node names. Enable it
+when you want an unauthenticated, read-only view for users or an external
+monitor:
+
+```yaml
+status:
+  enabled: true
+  title: Acme status
+```
+
+`GET /status` is a self-contained HTML page (no JavaScript, inline CSS only,
+refreshes every 30 seconds). `GET /api/v1/status` returns the same snapshot as
+JSON. Both are cached for 15 seconds with
+`Cache-Control: public, max-age=15, stale-while-revalidate=60`.
+
+The snapshot contains node names, node status, last report time, and the
+severity/title/node/start time of unresolved incidents. Hostnames, labels, OS
+details, metrics, incident summaries and captured snapshots stay behind the
+dashboard session. Disabled nodes are omitted.
+
+To keep the page private, leave it disabled and put a reverse proxy or an
+authenticating tunnel in front of the hub instead.
 
 ## Alerting
 

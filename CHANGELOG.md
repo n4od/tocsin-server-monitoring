@@ -114,6 +114,43 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - New configuration keys: `alerts.evaluate_every`, `alerts.quiet_hours`,
   `alerts.deadman_url` and `alerts.deadman_every`.
 
+### Production hardening (milestone M5)
+
+- `tocsin backup` writes an online-consistent SQLite snapshot with
+  `VACUUM INTO` to `<data-dir>/backups/tocsin-<timestamp>.db` (or `--out`),
+  staging through a temporary file and renaming it into place.
+- `tocsin restore FILE` validates the snapshot read-only, refuses to run while
+  the database is in use, snapshots the database it replaces unless
+  `--no-backup` is given, atomically swaps the file and runs any newer
+  migrations.
+- `tocsin check` runs `PRAGMA integrity_check` read-only and reports the
+  schema version, node count and sample count.
+- Migration safety: a database recording migrations unknown to the binary is
+  refused instead of downgraded, and pending migrations take a pre-migration
+  snapshot first (newest five kept); a failed snapshot aborts the upgrade.
+- Optional public status page at `/status` (self-contained HTML, no JavaScript,
+  30s meta refresh) and a JSON snapshot at `/api/v1/status`; both are cached
+  (`public, max-age=15`). The page publishes node names/status and active
+  incident titles only, and is off by default. New configuration keys:
+  `status.enabled` and `status.title`.
+- `tls.acme_staging` switches automatic TLS to Let's Encrypt staging, with a
+  separate certificate cache, so DNS and port-80 challenges can be verified
+  without production rate limits. Invalid ACME domains (schemes, ports, IP
+  addresses, malformed labels) are rejected at startup.
+- Fuzz targets for YAML configuration parsing and ingest batch validation, run
+  for 20 seconds each in CI; `make fuzz` runs them locally.
+- Opt-in 50-node load harness (`make loadtest`) that posts real gzip batches
+  over HTTP and reports p50/p95/p99 latency, RSS and database size. Measured
+  limits are documented in `docs/performance.md`.
+- SQLite tuning: `wal_autocheckpoint=1000`, `journal_size_limit=16 MiB` and an
+  hourly `wal_checkpoint(TRUNCATE)` maintenance job. `tocsin check` now
+  detects truncated or corrupt databases via the integrity check.
+- Release artifacts now include SPDX SBOMs per archive, keyless cosign
+  signatures over the checksum file, and SBOM/provenance attestations for
+  container images.
+- `docs/upgrades.md`: upgrade order, compatibility policy, rollback,
+  artifact verification, ACME staging/proxy verification and troubleshooting.
+
 ## [0.1.0] - TBD
 
 First tagged release. Will be cut once milestone M0 is verified on Debian,

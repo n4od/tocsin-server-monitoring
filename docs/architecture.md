@@ -94,7 +94,13 @@ backfilled rather than lost.
 
 SQLite in WAL mode with one connection. One writer avoids `SQLITE_BUSY`
 storms; at the target fleet size (tens of nodes at 10s resolution) the write
-volume is tiny. The schema uses narrow, indexed tables and `WITHOUT ROWID`
+volume is tiny. Connections set `synchronous=NORMAL`,
+`wal_autocheckpoint=1000` and a 16 MiB `journal_size_limit`; an hourly
+maintenance job runs `wal_checkpoint(TRUNCATE)` so a quiet hub does not leave
+a large WAL behind. See [performance.md](performance.md) for measured latency
+and the validated 50-node envelope.
+
+The schema uses narrow, indexed tables and `WITHOUT ROWID`
 for composite-key sample tables.
 
 Core tables:
@@ -123,15 +129,41 @@ Core tables:
 Rough sizing: one sample row is ~80 bytes, plus one disk, one network and one
 block-device row. At 10s resolution that is about 8,640 samples/node/day, or
 roughly 1 GB/node/year before rollups; retention keeps raw data at 48h and
-long-term data in minute/hour rollups. The exact figure is measured in M5 and
-documented.
+long-term data in minute/hour rollups. The measured ingest and capacity
+results are in [performance.md](performance.md).
 
 ### Migrations
 
 Migrations are embedded SQL files named `NNNN_description.sql`, sorted
 lexically, applied once inside a transaction and recorded in
-`schema_migrations`. Never edit an applied migration; add a new one. A
-pre-migration backup is on the M5 roadmap.
+`schema_migrations`. Never edit an applied migration; add a new one.
+
+A database that records a migration this binary does not embed is refused at
+startup instead of being silently downgraded. Before the first pending
+migration touches an existing database, `Migrate` writes a consistent snapshot
+to `<data-dir>/backups/pre-migration-<from>_to_<to>-<timestamp>.db`; the newest
+five snapshots are kept. If the snapshot cannot be written, the migration does
+not run.
+
+### Backup and restore
+
+`tocsin backup` takes an online-consistent snapshot with
+`VACUUM INTO` rather than copying `tocsin.db`, `-wal` and `-shm` separately.
+The snapshot is written to a temporary file and renamed into place, so an
+interrupted backup never leaves a truncated file under the final name. The
+default destination is `<data-dir>/backups/tocsin-<timestamp>.db`.
+
+`tocsin check` opens the database read-only, runs `PRAGMA integrity_check`, and
+prints the schema version plus node and sample counts. It is safe against a
+running hub.
+
+`tocsin restore` verifies the candidate with the same read-only check, refuses
+to run while WAL files indicate the database is in use, snapshots the database
+being replaced (unless `--no-backup`), atomically swaps the file, removes stale
+WAL/SHM files and applies any migrations the snapshot predates.
+
+The full upgrade order, rollback procedure, artifact verification and
+compatibility policy are in [upgrades.md](upgrades.md).
 
 ## HTTP surface
 
@@ -141,6 +173,8 @@ Current:
 |---|---|---|
 | GET | `/healthz` | DB ping, version, uptime, schema |
 | GET | `/api/v1/meta` | Build and runtime metadata |
+| GET | `/status` | Public status page (opt-in, cached, no JavaScript) |
+| GET | `/api/v1/status` | Public status snapshot as JSON (opt-in, cached) |
 | GET | `/api/v1/host` | Latest local snapshot (agent modes); session auth |
 | POST | `/api/v1/ingest` | Agent batches, bearer token, optional gzip |
 | GET | `/api/v1/nodes` | Fleet list with latest sample; session auth |
@@ -237,6 +271,9 @@ absence of Tocsin is itself detectable.
 - Login attempts are rate limited per IP and per account.
 - The collector never shells out; it only reads `/proc`, `/sys` and
   filesystem metadata.
+- The public status page is opt-in. When enabled it publishes node names,
+  node status, last report time and active incident titles, but never
+  hostnames, labels, metrics, incident summaries or captured snapshots.
 - The systemd unit runs unprivileged with a read-only filesystem apart from
   its state directory, a syscall filter and only `CAP_NET_BIND_SERVICE`.
 

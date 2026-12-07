@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -49,6 +50,9 @@ func Open(path string) (*Store, error) {
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "synchronous(NORMAL)")
 	q.Add("_pragma", "temp_store(MEMORY)")
+	q.Add("_pragma", "wal_autocheckpoint(1000)")
+	// Cap the WAL after checkpoints; SQLite truncates it on the next pass.
+	q.Add("_pragma", "journal_size_limit(16777216)")
 	u.RawQuery = q.Encode()
 
 	db, err := sql.Open("sqlite", u.String())
@@ -79,11 +83,45 @@ func (s *Store) Ping(ctx context.Context) error {
 	return s.db.PingContext(ctx)
 }
 
+// Checkpoint folds the WAL back into the main database and truncates it. The
+// hourly maintenance pass calls this so a quiet hub does not leave a large
+// WAL file on disk between automatic checkpoints.
+func (s *Store) Checkpoint(ctx context.Context) error {
+	var busy, logFrames, checkpointed int
+	if err := s.db.QueryRowContext(ctx,
+		`PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &checkpointed); err != nil {
+		return fmt.Errorf("wal checkpoint: %w", err)
+	}
+	if busy != 0 {
+		return fmt.Errorf("wal checkpoint: database busy (%d frames)", logFrames)
+	}
+	return nil
+}
+
 // Close releases the database handle.
 func (s *Store) Close() error { return s.db.Close() }
 
+// migrationNames returns the embedded migration filenames in apply order.
+func migrationNames() ([]string, error) {
+	names, err := fs.Glob(migrationsFS, "migrations/*.sql")
+	if err != nil {
+		return nil, fmt.Errorf("list migrations: %w", err)
+	}
+	if len(names) == 0 {
+		return nil, errors.New("no embedded migrations found")
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
 // Migrate applies all embedded migrations that have not run yet. It is
 // idempotent and safe to call on every start.
+//
+// Safety rules:
+//   - A database that records migrations this binary does not know about is
+//     refused rather than silently downgraded.
+//   - Before the first pending migration touches an existing database, a
+//     consistent snapshot is written to <data-dir>/backups (five are kept).
 func (s *Store) Migrate(ctx context.Context) error {
 	const createTable = `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version    TEXT PRIMARY KEY,
@@ -93,27 +131,49 @@ func (s *Store) Migrate(ctx context.Context) error {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
 
-	names, err := fs.Glob(migrationsFS, "migrations/*.sql")
+	names, err := migrationNames()
 	if err != nil {
-		return fmt.Errorf("list migrations: %w", err)
+		return err
 	}
-	if len(names) == 0 {
-		return errors.New("no embedded migrations found")
+	known := make(map[string]bool, len(names))
+	for _, name := range names {
+		known[strings.TrimSuffix(filepath.Base(name), ".sql")] = true
 	}
-	sort.Strings(names)
 
+	applied, err := s.appliedVersions(ctx)
+	if err != nil {
+		return fmt.Errorf("read applied migrations: %w", err)
+	}
+	appliedSet := make(map[string]bool, len(applied))
+	for _, version := range applied {
+		if !known[version] {
+			return fmt.Errorf("database schema %q is newer than this binary; upgrade tocsin instead of downgrading", version)
+		}
+		appliedSet[version] = true
+	}
+
+	var pending []string
 	for _, name := range names {
 		version := strings.TrimSuffix(filepath.Base(name), ".sql")
+		if !appliedSet[version] {
+			pending = append(pending, name)
+		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
 
-		var applied int
-		if err := s.db.QueryRowContext(ctx,
-			`SELECT COUNT(1) FROM schema_migrations WHERE version = ?`, version,
-		).Scan(&applied); err != nil {
-			return fmt.Errorf("check migration %s: %w", version, err)
+	if len(applied) > 0 {
+		to := strings.TrimSuffix(filepath.Base(pending[len(pending)-1]), ".sql")
+		backup, err := s.preMigrationBackup(ctx, applied[len(applied)-1], to)
+		if err != nil {
+			return fmt.Errorf("pre-migration backup: %w", err)
 		}
-		if applied > 0 {
-			continue
-		}
+		slog.Info("database snapshot written before migration", "path", backup)
+	}
+
+	for _, name := range pending {
+		version := strings.TrimSuffix(filepath.Base(name), ".sql")
 
 		body, err := migrationsFS.ReadFile(name)
 		if err != nil {

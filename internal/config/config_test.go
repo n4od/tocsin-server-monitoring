@@ -25,6 +25,29 @@ func TestDefaultIsValid(t *testing.T) {
 	if cfg.Auth.LoginMaxAttempts != 5 {
 		t.Fatalf("default login attempts = %d", cfg.Auth.LoginMaxAttempts)
 	}
+	if cfg.Status.Enabled {
+		t.Fatal("public status page must be opt-in")
+	}
+	if cfg.Status.Title != "Service status" {
+		t.Fatalf("default status title = %q", cfg.Status.Title)
+	}
+}
+
+func TestStatusEnvOverrides(t *testing.T) {
+	clearTocsinEnv(t)
+	t.Setenv("TOCSIN_STATUS_ENABLED", "true")
+	t.Setenv("TOCSIN_STATUS_TITLE", "Acme status")
+
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Status.Enabled {
+		t.Fatal("status.enabled was not set from the environment")
+	}
+	if cfg.Status.Title != "Acme status" {
+		t.Fatalf("status.title = %q", cfg.Status.Title)
+	}
 }
 
 func TestAuthEnvOverrides(t *testing.T) {
@@ -164,7 +187,23 @@ func TestValidation(t *testing.T) {
 		{"acme without domain", func(c *Config) {
 			c.TLS.Enabled, c.TLS.ACME = true, true
 		}, "tls.domain"},
+		{"acme domain with scheme", func(c *Config) {
+			c.TLS.Enabled, c.TLS.ACME = true, true
+			c.TLS.Domain = "https://monitor.example.com"
+		}, "tls.domain"},
+		{"acme domain with port", func(c *Config) {
+			c.TLS.Enabled, c.TLS.ACME = true, true
+			c.TLS.Domain = "monitor.example.com:443"
+		}, "tls.domain"},
+		{"acme domain is an IP", func(c *Config) {
+			c.TLS.Enabled, c.TLS.ACME = true, true
+			c.TLS.Domain = "192.0.2.10"
+		}, "IP address"},
 		{"tls without cert", func(c *Config) { c.TLS.Enabled = true }, "tls.cert_file"},
+		{"acme staging without acme", func(c *Config) {
+			c.TLS.Enabled, c.TLS.ACMEStaging = true, true
+			c.TLS.CertFile, c.TLS.KeyFile = "cert.pem", "key.pem"
+		}, "tls.acme_staging"},
 		{"bad retention order", func(c *Config) {
 			c.Retention = Retention{
 				Raw:    Duration(48 * time.Hour),
@@ -177,6 +216,9 @@ func TestValidation(t *testing.T) {
 			c.Auth.SessionTTL = Duration(time.Minute)
 		}, "auth.session_ttl"},
 		{"weak login limit", func(c *Config) { c.Auth.LoginMaxAttempts = 1 }, "auth.login_max_attempts"},
+		{"status title too long", func(c *Config) {
+			c.Status.Title = strings.Repeat("x", 121)
+		}, "status.title"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

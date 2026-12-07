@@ -128,23 +128,26 @@ two intervals and auto-resolves on return; a CPU rule fires only after its
 
 ---
 
-## v0.6.0 — Production hardening (M5) ⬜
+## v0.6.0 — Production hardening (M5) 🔄
 
 Theme: the boring work that makes it trustworthy.
 
-- [ ] Built-in ACME verified against a real domain; proxy-mode docs
-- [ ] Backup/restore commands for SQLite (`tocsin backup`)
-- [ ] Migration safety checks and a pre-migration backup
-- [ ] Public status page at `/status` (read-only, cacheable)
-- [ ] Load test at 50 nodes × 10s resolution; document the ceiling
-- [ ] Fuzz tests for ingest payloads and config parsing
-- [ ] SQLite corruption detection and WAL checkpoint tuning
-- [ ] SBOM and signed checksums in releases
-- [ ] Upgrade and rollback guide; compatibility policy
+- [x] ACME staging mode, domain validation and proxy-mode docs
+- [x] Backup/restore commands for SQLite (`tocsin backup`)
+- [x] Migration safety checks and a pre-migration backup
+- [x] Public status page at `/status` (read-only, cacheable)
+- [x] Load test at 50 nodes × 10s resolution; document the ceiling
+- [x] Fuzz tests for ingest payloads and config parsing
+- [x] SQLite corruption detection and WAL checkpoint tuning
+- [x] SBOM and signed checksums in releases
+- [x] Upgrade and rollback guide; compatibility policy
 
 **Exit criteria:** a 24-hour soak test at 50 simulated nodes passes with flat
 memory; restore from backup reproduces the dashboard; documented limits match
 measurements.
+
+**Before tagging:** run the 24-hour soak (`TOCSIN_LOADTEST_DURATION=24h make
+loadtest`) and complete one real-domain ACME issuance via `tls.acme_staging`.
 
 ---
 

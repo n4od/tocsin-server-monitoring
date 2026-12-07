@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"time"
 
+	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/tocsin-dev/tocsin/internal/agent"
@@ -58,6 +59,11 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store, ag *agent.Agent,
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /api/v1/meta", s.handleMeta)
+
+	// Public status page and JSON snapshot. Both return 404 unless explicitly
+	// enabled in configuration.
+	mux.HandleFunc("GET /status", s.handleStatusPage)
+	mux.HandleFunc("GET /api/v1/status", s.handleStatusJSON)
 
 	// Dashboard authentication. Login and setup are public but same-origin
 	// protected; the rest require a session, and unsafe methods also require
@@ -185,17 +191,12 @@ func (s *Server) tlsConfig() (*tls.Config, error) {
 	}
 
 	if s.cfg.TLS.ACME {
-		manager := &autocert.Manager{
-			Prompt:     autocert.AcceptTOS,
-			HostPolicy: autocert.HostWhitelist(s.cfg.TLS.Domain),
-			Cache:      autocert.DirCache(filepath.Join(s.cfg.DataDir, "acme")),
-			Email:      s.cfg.TLS.Email,
-		}
+		manager := s.acmeManager()
 		cfg = manager.TLSConfig()
 		cfg.MinVersion = minTLSVersion(s.cfg.TLS.MinVersion)
 
 		go s.serveACME(manager)
-		s.log.Info("automatic TLS enabled", "domain", s.cfg.TLS.Domain)
+		s.log.Info("automatic TLS enabled", "domain", s.cfg.TLS.Domain, "staging", s.cfg.TLS.ACMEStaging)
 		return cfg, nil
 	}
 
@@ -206,6 +207,34 @@ func (s *Server) tlsConfig() (*tls.Config, error) {
 	cfg.Certificates = []tls.Certificate{cert}
 	return cfg, nil
 }
+
+// acmeManager builds the autocert manager. The staging directory is used when
+// tls.acme_staging is set so operators can validate DNS, ports and the HTTP-01
+// challenge without burning Let's Encrypt production rate limits.
+func (s *Server) acmeManager() *autocert.Manager {
+	cacheDir := "acme"
+	if s.cfg.TLS.ACMEStaging {
+		// Keep staging certificates away from the production cache: autocert
+		// reuses a cached certificate until renewal, so sharing the directory
+		// would leave a staging certificate in place after switching back.
+		cacheDir = "acme-staging"
+	}
+	manager := &autocert.Manager{
+		Prompt:     autocert.AcceptTOS,
+		HostPolicy: autocert.HostWhitelist(s.cfg.TLS.Domain),
+		Cache:      autocert.DirCache(filepath.Join(s.cfg.DataDir, cacheDir)),
+		Email:      s.cfg.TLS.Email,
+	}
+	if s.cfg.TLS.ACMEStaging {
+		manager.Client = &acme.Client{DirectoryURL: acmeStagingURL}
+	}
+	return manager
+}
+
+// acmeStagingURL is Let's Encrypt's staging directory. Certificates from it
+// are not trusted by browsers, which is the point: it exercises the same
+// protocol without production rate limits.
+const acmeStagingURL = "https://acme-staging-v02.api.letsencrypt.org/directory"
 
 func (s *Server) serveACME(manager *autocert.Manager) {
 	srv := &http.Server{

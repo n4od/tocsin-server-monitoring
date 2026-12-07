@@ -54,6 +54,12 @@ func run(args []string) error {
 		return health(args[1:])
 	case "node":
 		return nodeCommand(args[1:])
+	case "backup":
+		return backupCommand(args[1:])
+	case "restore":
+		return restoreCommand(args[1:])
+	case "check":
+		return checkCommand(args[1:])
 	case "version", "--version", "-v":
 		fmt.Println(version.String())
 		return nil
@@ -77,6 +83,9 @@ Commands:
   all-in-one    Run hub and local collector in one process
   run           Run using the mode from the config file (used by systemd)
   node          Manage monitored nodes and agent tokens
+  backup        Write a consistent snapshot of the database
+  restore       Replace the database from a backup (stop the hub first)
+  check         Verify database integrity and print row counts
   health        Probe the local /healthz endpoint (exit 0 when healthy)
   version       Print build information
   help          Show this message

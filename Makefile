@@ -11,7 +11,7 @@ LDFLAGS := -s -w \
 	-X github.com/tocsin-dev/tocsin/internal/version.Commit=$(COMMIT) \
 	-X github.com/tocsin-dev/tocsin/internal/version.BuildDate=$(DATE)
 
-.PHONY: help build web web-dev web-deps run run-hub test test-race cover vet fmt fmt-check lint tidy clean release-snapshot
+.PHONY: help build web web-dev web-deps run run-hub test test-race cover vet fmt fmt-check lint tidy clean release-snapshot loadtest fuzz
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -64,3 +64,10 @@ clean: ## Remove build artefacts
 
 release-snapshot: ## Build a local goreleaser snapshot (must be installed)
 	goreleaser release --snapshot --clean
+
+loadtest: ## Run the opt-in 50-node load test (see docs/performance.md)
+	TOCSIN_LOADTEST=1 go test ./internal/server -run TestLoadFiftyNodes -v -timeout 30m
+
+fuzz: ## Run the fuzz targets for 30s each
+	go test ./internal/config -run '^$$' -fuzz=FuzzDecodeConfig -fuzztime=30s
+	go test ./internal/ingest -run '^$$' -fuzz=FuzzBatchValidate -fuzztime=30s

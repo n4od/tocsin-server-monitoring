@@ -12,13 +12,14 @@ import (
 
 // Options configures the maintenance loop.
 type Options struct {
-	OfflineAfter   time.Duration
-	Raw            time.Duration
-	Minute         time.Duration
-	Hour           time.Duration
-	RollupEvery    time.Duration
-	RetentionEvery time.Duration
-	StatusEvery    time.Duration
+	OfflineAfter    time.Duration
+	Raw             time.Duration
+	Minute          time.Duration
+	Hour            time.Duration
+	RollupEvery     time.Duration
+	RetentionEvery  time.Duration
+	StatusEvery     time.Duration
+	CheckpointEvery time.Duration
 }
 
 func (o *Options) defaults() {
@@ -42,6 +43,9 @@ func (o *Options) defaults() {
 	}
 	if o.StatusEvery <= 0 {
 		o.StatusEvery = 30 * time.Second
+	}
+	if o.CheckpointEvery <= 0 {
+		o.CheckpointEvery = time.Hour
 	}
 }
 
@@ -83,6 +87,10 @@ func Run(ctx context.Context, log *slog.Logger, st *store.Store, opts Options) {
 			)
 		}
 		return err
+	})
+
+	go every(ctx, log, "checkpoint", opts.CheckpointEvery, func(ctx context.Context) error {
+		return st.Checkpoint(ctx)
 	})
 }
 

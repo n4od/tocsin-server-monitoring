@@ -13,17 +13,18 @@ chart.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go 1.27+](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg)](go.mod)
 
-> **Status: v0.5.0 — alerts and incidents (M4).**
+> **Status: v0.6.0 — production hardening (M5).**
 > Agents report to the hub over HTTP(S) with per-node bearer tokens and an
 > on-disk buffer that survives outages. Samples are stored in SQLite with raw,
 > minute and hour history plus retention. A Svelte dashboard shows the fleet
 > overview, live SSE-updated charts, CPU/memory/load/network/disk I/O per node,
 > and incident context — "what happened at 03:12?". The dashboard is protected
 > by argon2id passwords, cookie sessions, CSRF tokens, optional TOTP and login
-> lockout. Threshold rules now open incidents with a timeline and a captured
+> lockout. Threshold rules open incidents with a timeline and a captured
 > snapshot, notify Telegram, Discord or a webhook, and respect quiet hours and
-> maintenance windows. Public status pages and backup/restore are next in
-> [ROADMAP.md](ROADMAP.md). Tocsin is not yet ready to be your only monitoring
+> maintenance windows. M5 adds online backups and restore, migration safety,
+> an opt-in public status page, fuzz and load harnesses, WAL tuning, and
+> signed release artifacts. Tocsin is not yet ready to be your only monitoring
 > system.
 >
 > ⚠️ **Use TLS before exposing the dashboard.** Sign-in is protected, but the
@@ -53,7 +54,7 @@ to "is anything on fire?"
 
 ## Features
 
-**Working in v0.5.0 (M0–M4)**
+**Working in v0.6.0 (M0–M5)**
 
 - `hub`, `agent` and `all-in-one` modes in a single ~13 MB static binary
 - YAML + environment + flag configuration with strict validation
@@ -66,6 +67,10 @@ to "is anything on fire?"
   rollups and retention (48h raw, 30d minute, 1y hour)
 - Node management: `tocsin node add|list|token|remove`
 - Offline detection from `last_seen_at`
+- Online-consistent `tocsin backup` / `tocsin restore`, integrity checks with
+  `tocsin check`, and automatic pre-migration snapshots
+- Optional public status page at `/status` and a cacheable JSON snapshot at
+  `/api/v1/status`
 - Svelte dashboard with fleet overview, live SSE-updated charts, CPU/memory/
   load, network rates, disk throughput and filesystem usage per node
 - Dashboard authentication: one-time administrator bootstrap, argon2id
@@ -81,14 +86,19 @@ to "is anything on fire?"
   retry backoff, quiet hours, maintenance windows and a dead-man's-switch
   heartbeat
 - `/healthz` probe, `tocsin health`, graceful shutdown, structured logs
+- Online `tocsin backup` / `tocsin check` / `tocsin restore`, migration safety
+  with pre-migration snapshots, and WAL checkpoint tuning
+- Opt-in public status page at `/status` plus a cacheable JSON snapshot
+- Fuzz targets for config and ingest, an opt-in 50-node load harness, and
+  documented capacity limits
 - Hardened systemd unit, one-line installer, multi-arch release pipeline,
   Docker image + Compose
-- Race-tested unit tests and GitHub Actions CI
+- Race-tested unit tests and GitHub Actions CI, including fuzzing
+- SBOMs, signed checksums and verified release artifacts
 
 **Next** — see [ROADMAP.md](ROADMAP.md)
 
-- Public status page
-- Backup/restore and production hardening
+- ACME verification against a real domain and next-milestone work
 
 ## Quick start
 
@@ -183,6 +193,65 @@ docker run -d --name tocsin \
 The container runs as a non-root user. Container metrics describe the
 container; for real host monitoring run the agent on the host via systemd.
 
+### Backup and restore
+
+`tocsin backup` takes an online-consistent snapshot with SQLite `VACUUM INTO`,
+so it is safe while the hub is serving traffic and never copies a half-written
+WAL file:
+
+```bash
+sudo -u tocsin tocsin backup --data-dir /var/lib/tocsin
+# /var/lib/tocsin/backups/tocsin-20261207T211357Z.db
+
+sudo -u tocsin tocsin check --data-dir /var/lib/tocsin
+```
+
+`tocsin check` runs `PRAGMA integrity_check` read-only and prints the schema
+version, node count and sample count.
+
+Restoring replaces the database, so stop the hub first:
+
+```bash
+sudo systemctl stop tocsin
+sudo -u tocsin tocsin restore --force /path/to/backup.db
+sudo systemctl start tocsin
+```
+
+Restore validates the snapshot, keeps the database it replaced in
+`backups/pre-restore-*.db` unless `--no-backup` is passed, and applies any
+migrations the snapshot predates. Upgrades that have pending migrations also
+write `backups/pre-migration-*.db` before touching the schema (the newest five
+are kept).
+
+### Public status page
+
+The unauthenticated status page is **off by default** because it publishes node
+names. Enable it when you want a read-only page for users or an external
+monitor:
+
+```yaml
+status:
+  enabled: true
+  title: Acme status
+```
+
+`/status` is a self-contained, JavaScript-free page that refreshes every 30
+seconds. `/api/v1/status` returns the same snapshot as JSON. Both carry
+`Cache-Control: public, max-age=15, stale-while-revalidate=60`.
+
+The snapshot publishes node names, node status, last report time and active
+incident severity/title/start time. Hostnames, labels, metrics, incident
+summaries and captured snapshots stay behind the dashboard session, and
+disabled nodes are omitted.
+
+### Operations
+
+[Upgrades and rollback](docs/upgrades.md) covers the compatibility policy,
+pre-migration snapshots, artifact verification (checksums, cosign, SBOM) and
+ACME/proxy setup. [Performance and capacity](docs/performance.md) documents the
+load harness, measured latency, SQLite tuning and the validated 50-node
+envelope.
+
 ## Architecture
 
 ```
@@ -276,6 +345,8 @@ make vet         # go vet
 make fmt         # gofmt
 make build       # bin/tocsin
 make run         # hub + collector on :8080
+make loadtest    # opt-in 50-node load harness
+make fuzz        # 30s of config and ingest fuzzing
 ```
 
 Project layout:
@@ -292,7 +363,7 @@ internal/maintenance/  background presence, rollup and retention jobs
 internal/server/       HTTP API, middleware, TLS
 internal/web/          embedded dashboard assets
 deploy/                installer, systemd unit, Docker files
-docs/                  architecture and configuration reference
+docs/                  architecture, configuration, upgrades and performance
 ```
 
 Contributions are welcome — read [CONTRIBUTING.md](CONTRIBUTING.md) first.

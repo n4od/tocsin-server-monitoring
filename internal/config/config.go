@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -80,13 +81,14 @@ func (d *Duration) UnmarshalYAML(node *yaml.Node) error {
 
 // TLS configures transport security for the hub.
 type TLS struct {
-	Enabled    bool   `yaml:"enabled"`
-	ACME       bool   `yaml:"acme"`
-	Domain     string `yaml:"domain"`
-	Email      string `yaml:"email"`
-	CertFile   string `yaml:"cert_file"`
-	KeyFile    string `yaml:"key_file"`
-	MinVersion string `yaml:"min_version"`
+	Enabled     bool   `yaml:"enabled"`
+	ACME        bool   `yaml:"acme"`
+	ACMEStaging bool   `yaml:"acme_staging"`
+	Domain      string `yaml:"domain"`
+	Email       string `yaml:"email"`
+	CertFile    string `yaml:"cert_file"`
+	KeyFile     string `yaml:"key_file"`
+	MinVersion  string `yaml:"min_version"`
 }
 
 // Agent configures the agent side of the process.
@@ -142,6 +144,15 @@ type Retention struct {
 	Hour   Duration `yaml:"hour"`
 }
 
+// Status configures the optional public status page at /status.
+type Status struct {
+	// Enabled exposes a read-only, cacheable page and JSON snapshot without
+	// a dashboard session. Off by default because it publishes node names.
+	Enabled bool `yaml:"enabled"`
+	// Title is the heading shown on the page.
+	Title string `yaml:"title"`
+}
+
 // Config is the fully merged configuration.
 type Config struct {
 	Mode      Mode      `yaml:"mode"`
@@ -156,6 +167,7 @@ type Config struct {
 	Auth      Auth      `yaml:"auth"`
 	Alerts    Alerts    `yaml:"alerts"`
 	Retention Retention `yaml:"retention"`
+	Status    Status    `yaml:"status"`
 
 	// Path is the config file that was loaded, if any. Not serialized.
 	Path string `yaml:"-"`
@@ -196,6 +208,10 @@ func Default() *Config {
 			Raw:    Duration(48 * time.Hour),
 			Minute: Duration(30 * 24 * time.Hour),
 			Hour:   Duration(365 * 24 * time.Hour),
+		},
+		Status: Status{
+			Enabled: false,
+			Title:   "Service status",
 		},
 	}
 }
@@ -247,14 +263,20 @@ func decodeFile(path string, cfg *Config) error {
 		return fmt.Errorf("open config: %w", err)
 	}
 	defer f.Close()
+	return decodeConfig(f, cfg)
+}
 
-	dec := yaml.NewDecoder(f)
+// decodeConfig decodes one YAML document with unknown fields rejected. It is
+// separate from decodeFile so fuzz tests can exercise it without touching the
+// filesystem.
+func decodeConfig(r io.Reader, cfg *Config) error {
+	dec := yaml.NewDecoder(r)
 	dec.KnownFields(true)
 	if err := dec.Decode(cfg); err != nil {
 		if errors.Is(err, io.EOF) {
 			return nil // empty file is valid
 		}
-		return fmt.Errorf("parse config %s: %w", path, err)
+		return fmt.Errorf("parse config: %w", err)
 	}
 	return nil
 }
@@ -285,6 +307,9 @@ func (c *Config) applyEnv(lookup func(string) (string, bool)) error {
 		return err
 	}
 	if err := envBool(lookup, "TOCSIN_TLS_ACME", &c.TLS.ACME); err != nil {
+		return err
+	}
+	if err := envBool(lookup, "TOCSIN_TLS_ACME_STAGING", &c.TLS.ACMEStaging); err != nil {
 		return err
 	}
 
@@ -339,6 +364,11 @@ func (c *Config) applyEnv(lookup func(string) (string, bool)) error {
 		return err
 	}
 	if err := envDuration(lookup, "TOCSIN_RETENTION_HOUR", &c.Retention.Hour); err != nil {
+		return err
+	}
+
+	str("TOCSIN_STATUS_TITLE", &c.Status.Title)
+	if err := envBool(lookup, "TOCSIN_STATUS_ENABLED", &c.Status.Enabled); err != nil {
 		return err
 	}
 	return nil
@@ -475,10 +505,15 @@ func (c *Config) Validate() error {
 		}
 	}
 
+	if c.TLS.ACMEStaging && !c.TLS.ACME {
+		errs = append(errs, errors.New("tls.acme_staging requires tls.acme"))
+	}
 	if c.TLS.Enabled {
 		if c.TLS.ACME {
 			if strings.TrimSpace(c.TLS.Domain) == "" {
 				errs = append(errs, errors.New("tls.domain is required when tls.acme is enabled"))
+			} else if err := validateACMEDomain(c.TLS.Domain); err != nil {
+				errs = append(errs, fmt.Errorf("tls.domain: %w", err))
 			}
 		} else {
 			if c.TLS.CertFile == "" || c.TLS.KeyFile == "" {
@@ -499,7 +534,46 @@ func (c *Config) Validate() error {
 		errs = append(errs, errors.New("retention windows must increase: raw < minute < hour"))
 	}
 
+	c.Status.Title = strings.TrimSpace(c.Status.Title)
+	if c.Status.Title == "" {
+		c.Status.Title = "Service status"
+	}
+	if len(c.Status.Title) > 120 {
+		errs = append(errs, errors.New("status.title must be at most 120 characters"))
+	}
+
 	return errors.Join(errs...)
+}
+
+// validateACMEDomain rejects values that cannot be a certificate domain:
+// schemes, ports, paths, IP addresses and malformed DNS labels.
+func validateACMEDomain(domain string) error {
+	d := strings.TrimSpace(domain)
+	if strings.Contains(d, "://") || strings.ContainsAny(d, "/: \t") {
+		return fmt.Errorf("%q must be a bare hostname such as monitor.example.com", domain)
+	}
+	if net.ParseIP(d) != nil {
+		return fmt.Errorf("%q is an IP address; ACME requires a DNS name", domain)
+	}
+	labels := strings.Split(d, ".")
+	if len(labels) < 2 {
+		return fmt.Errorf("%q must be a fully-qualified domain name", domain)
+	}
+	for _, label := range labels {
+		if label == "" || len(label) > 63 {
+			return fmt.Errorf("%q contains an empty or oversized DNS label", domain)
+		}
+		if strings.HasPrefix(label, "-") || strings.HasSuffix(label, "-") {
+			return fmt.Errorf("%q contains a DNS label starting or ending with a hyphen", domain)
+		}
+		for _, r := range label {
+			if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' {
+				continue
+			}
+			return fmt.Errorf("%q contains an invalid character %q", domain, r)
+		}
+	}
+	return nil
 }
 
 // EnsureDirs creates the data directory and its subdirectories with
