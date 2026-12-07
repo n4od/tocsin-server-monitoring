@@ -37,6 +37,10 @@ which is what the systemd unit invokes.
 | `agent.insecure_skip_verify` | `TOCSIN_AGENT_INSECURE_SKIP_VERIFY` | `false` | Testing only |
 | `agent.buffer_max_samples` | `TOCSIN_AGENT_BUFFER_MAX_SAMPLES` | `8640` | On-disk outage buffer (24h at 10s) |
 | `hub.offline_after` | `TOCSIN_HUB_OFFLINE_AFTER` | `60s` | Silence before a node is marked offline |
+| `alerts.evaluate_every` | `TOCSIN_ALERTS_EVALUATE_EVERY` | `15s` | Rule evaluation cadence (5s–1h) |
+| `alerts.quiet_hours` | `TOCSIN_ALERTS_QUIET_HOURS` | empty | Local-time window such as `22:00-07:00` |
+| `alerts.deadman_url` | `TOCSIN_ALERTS_DEADMAN_URL` | empty | External heartbeat endpoint |
+| `alerts.deadman_every` | `TOCSIN_ALERTS_DEADMAN_EVERY` | `60s` | Heartbeat interval (10s–24h) |
 | `auth.session_ttl` | `TOCSIN_AUTH_SESSION_TTL` | `168h` (7d) | Absolute browser session lifetime |
 | `auth.bootstrap_ttl` | `TOCSIN_AUTH_BOOTSTRAP_TTL` | `24h` | First-run setup token lifetime |
 | `auth.login_max_attempts` | `TOCSIN_AUTH_LOGIN_MAX_ATTEMPTS` | `5` | Failures before lockout; `0` disables |
@@ -215,6 +219,40 @@ Startup fails with a descriptive error when:
 - `tls.min_version` is not `1.2` or `1.3`
 - retention windows are non-positive or not strictly increasing
   (`raw < minute < hour`)
+- `alerts.evaluate_every` is outside 5s–1h
+- `alerts.deadman_every` is outside 10s–24h
+- `alerts.deadman_url` is set but is not an absolute http(s) URL
+- `alerts.quiet_hours` is not a valid `HH:MM-HH:MM` window
+
+## Alerting
+
+Rules, incidents, notification channels and maintenance windows are managed
+from the dashboard and stored in SQLite. The same settings are evaluated by the
+background `internal/alerts` engine, so the `alerts.*` block only controls the
+hub-wide cadence and the external heartbeat:
+
+```yaml
+alerts:
+  evaluate_every: 15s
+  quiet_hours: "22:00-07:00"       # local time; incidents still open
+  deadman_url: "https://hc-ping.com/xxxx"
+  deadman_every: 60s
+```
+
+- Rules compare the latest sample against a threshold. Use `for` to require a
+  sustained breach, `hysteresis` to widen the recovery band, and `cooldown`
+  to stop a resolved rule from reopening immediately.
+- Device metrics (`disk_pct`, `net_rx_bps`, `net_tx_bps`, `disk_read_bps`,
+  `disk_write_bps`, `disk_read_iops`, `disk_write_iops`) accept a `target`
+  (mount, interface or block device). Without one they aggregate: the worst
+  mount or the sum of interfaces/devices.
+- The built-in `node_offline` rule is always present. It can be disabled or
+  retuned but not deleted.
+- Quiet hours and maintenance windows skip delivery, not detection: an
+  incident is still visible and resolvable in the dashboard.
+- The dead-man's switch is a plain `GET` to `alerts.deadman_url` on every
+  `deadman_every` tick. Any 2xx is success; the hub identifies itself with
+  `X-Tocsin-Hub` when `public_url` is set.
 
 ## Inspecting the effective configuration
 

@@ -193,6 +193,97 @@ func TestValidation(t *testing.T) {
 	}
 }
 
+func TestParseClockWindow(t *testing.T) {
+	valid := []struct {
+		in         string
+		start, end time.Duration
+	}{
+		{"22:00-07:00", 22 * time.Hour, 7 * time.Hour},
+		{"00:00-23:59", 0, 23*time.Hour + 59*time.Minute},
+		{" 08:30 - 17:15 ", 8*time.Hour + 30*time.Minute, 17*time.Hour + 15*time.Minute},
+	}
+	for _, tt := range valid {
+		start, end, err := ParseClockWindow(tt.in)
+		if err != nil {
+			t.Fatalf("ParseClockWindow(%q): %v", tt.in, err)
+		}
+		if start != tt.start || end != tt.end {
+			t.Fatalf("ParseClockWindow(%q) = %v, %v; want %v, %v", tt.in, start, end, tt.start, tt.end)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"22:00",
+		"22:00-",
+		"24:00-07:00",
+		"22:60-07:00",
+		"2:00-07:00",
+		"22:00-07:00-08:00",
+		"22:00-22:00",
+		"nope-07:00",
+	}
+	for _, in := range invalid {
+		if _, _, err := ParseClockWindow(in); err == nil {
+			t.Fatalf("ParseClockWindow(%q) = nil error, want failure", in)
+		}
+	}
+}
+
+func TestInWindow(t *testing.T) {
+	tests := []struct {
+		at         time.Duration
+		start, end time.Duration
+		want       bool
+	}{
+		{23 * time.Hour, 22 * time.Hour, 7 * time.Hour, true},
+		{6 * time.Hour, 22 * time.Hour, 7 * time.Hour, true},
+		{7 * time.Hour, 22 * time.Hour, 7 * time.Hour, false},
+		{12 * time.Hour, 22 * time.Hour, 7 * time.Hour, false},
+		{9 * time.Hour, 8 * time.Hour, 17 * time.Hour, true},
+		{17 * time.Hour, 8 * time.Hour, 17 * time.Hour, false},
+	}
+	for _, tt := range tests {
+		if got := InWindow(tt.at, tt.start, tt.end); got != tt.want {
+			t.Fatalf("InWindow(%v, %v, %v) = %v, want %v", tt.at, tt.start, tt.end, got, tt.want)
+		}
+	}
+}
+
+func TestAlertsValidation(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(*Config)
+		want   string
+	}{
+		{"bad evaluate interval", func(c *Config) {
+			c.Alerts.EvaluateEvery = Duration(time.Second)
+		}, "alerts.evaluate_every"},
+		{"bad deadman interval", func(c *Config) {
+			c.Alerts.DeadmanEvery = Duration(time.Second)
+		}, "alerts.deadman_every"},
+		{"bad deadman url", func(c *Config) {
+			c.Alerts.DeadmanURL = "ftp://example.com"
+		}, "alerts.deadman_url"},
+		{"bad quiet hours", func(c *Config) {
+			c.Alerts.QuietHours = "25:00-07:00"
+		}, "alerts.quiet_hours"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := Default()
+			tt.mutate(cfg)
+			err := cfg.Validate()
+			if err == nil {
+				t.Fatal("expected validation error")
+			}
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("error %q does not contain %q", err, tt.want)
+			}
+		})
+	}
+}
+
 // clearTocsinEnv removes inherited TOCSIN_* variables for the duration of a
 // test so the host environment cannot influence results.
 func clearTocsinEnv(t *testing.T) {

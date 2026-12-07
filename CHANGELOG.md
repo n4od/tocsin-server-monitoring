@@ -88,6 +88,32 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The systemd unit runs as an unprivileged user with `ProtectSystem=strict`,
   `NoNewPrivileges`, a syscall filter and a minimal capability set.
 
+### Alerts and incidents (milestone M4)
+
+- Rule engine evaluated every `alerts.evaluate_every`: metric, operator,
+  threshold, `for` window, severity, hysteresis, cooldown and global/node/label
+  scope. Supported metrics cover CPU, load, memory, swap, filesystem usage,
+  network throughput and block-device throughput/IOPS.
+- Built-in `node_offline` rule that fires on silence (before the presence job
+  updates status) and auto-resolves on the next report.
+- Incidents with an immutable timeline, acknowledge/resolve actions, and a
+  captured snapshot: latest sample, disks, networks, block devices, top ten
+  processes and fifteen minutes of raw history.
+- Notification channels for Telegram, Discord and generic webhooks, with
+  server-side secret redaction, per-channel templates, a test-send endpoint,
+  and retry with exponential backoff.
+- Quiet hours (`alerts.quiet_hours`) and scoped maintenance windows suppress
+  delivery without hiding incidents; skipped deliveries are recorded.
+- Dead-man's-switch heartbeat to an external URL (`alerts.deadman_url`).
+- Dashboard `#/alerts` view for incidents, rules, channels and maintenance,
+  with an open-incident badge in the navigation.
+- Agent wire format v2 adds the top process snapshot used in incident context;
+  the hub still accepts v1 batches during a rolling upgrade.
+- Migrations `0006_alerts` (rules, incidents, channels, windows, builtin rule)
+  and `0007_alert_delivery` (rule target and notification backoff schedule).
+- New configuration keys: `alerts.evaluate_every`, `alerts.quiet_hours`,
+  `alerts.deadman_url` and `alerts.deadman_every`.
+
 ## [0.1.0] - TBD
 
 First tagged release. Will be cut once milestone M0 is verified on Debian,

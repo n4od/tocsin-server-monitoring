@@ -20,6 +20,7 @@ import (
 	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/tocsin-dev/tocsin/internal/agent"
+	"github.com/tocsin-dev/tocsin/internal/alerts"
 	"github.com/tocsin-dev/tocsin/internal/auth"
 	"github.com/tocsin-dev/tocsin/internal/config"
 	"github.com/tocsin-dev/tocsin/internal/store"
@@ -33,19 +34,22 @@ type Server struct {
 	log     *slog.Logger
 	store   *store.Store
 	agent   *agent.Agent
+	alerts  *alerts.Engine
 	started time.Time
 	limiter *auth.Limiter
 	handler http.Handler
 	httpSrv *http.Server
 }
 
-// New wires the HTTP routes. ag may be nil in hub-only mode.
-func New(cfg *config.Config, log *slog.Logger, st *store.Store, ag *agent.Agent) *Server {
+// New wires the HTTP routes. ag may be nil in hub-only mode; eng may be nil in
+// tests that do not exercise alert delivery.
+func New(cfg *config.Config, log *slog.Logger, st *store.Store, ag *agent.Agent, eng *alerts.Engine) *Server {
 	s := &Server{
 		cfg:     cfg,
 		log:     log,
 		store:   st,
 		agent:   ag,
+		alerts:  eng,
 		started: time.Now().UTC(),
 		limiter: auth.NewLimiter(cfg.Auth.LoginMaxAttempts,
 			cfg.Auth.LoginWindow.Duration(), cfg.Auth.Lockout.Duration()),
@@ -82,6 +86,27 @@ func New(cfg *config.Config, log *slog.Logger, st *store.Store, ag *agent.Agent)
 	mux.HandleFunc("DELETE /api/v1/nodes/{id}", s.requireAuth(s.requireCSRF(s.handleNodeDelete)))
 	mux.HandleFunc("GET /api/v1/events", s.requireAuth(s.handleEvents))
 	mux.HandleFunc("GET /api/v1/audit", s.requireAuth(s.handleAudit))
+
+	// Alerts: rules, incidents, delivery channels and maintenance windows.
+	mux.HandleFunc("GET /api/v1/alerts/summary", s.requireAuth(s.handleAlertSummary))
+	mux.HandleFunc("GET /api/v1/rules", s.requireAuth(s.handleRules))
+	mux.HandleFunc("POST /api/v1/rules", s.requireAuth(s.requireCSRF(s.handleRuleCreate)))
+	mux.HandleFunc("GET /api/v1/rules/{id}", s.requireAuth(s.handleRule))
+	mux.HandleFunc("PUT /api/v1/rules/{id}", s.requireAuth(s.requireCSRF(s.handleRuleUpdate)))
+	mux.HandleFunc("DELETE /api/v1/rules/{id}", s.requireAuth(s.requireCSRF(s.handleRuleDelete)))
+	mux.HandleFunc("GET /api/v1/incidents", s.requireAuth(s.handleIncidents))
+	mux.HandleFunc("GET /api/v1/incidents/{id}", s.requireAuth(s.handleIncident))
+	mux.HandleFunc("POST /api/v1/incidents/{id}/ack", s.requireAuth(s.requireCSRF(s.handleIncidentAck)))
+	mux.HandleFunc("POST /api/v1/incidents/{id}/resolve", s.requireAuth(s.requireCSRF(s.handleIncidentResolve)))
+	mux.HandleFunc("GET /api/v1/channels", s.requireAuth(s.handleChannels))
+	mux.HandleFunc("POST /api/v1/channels", s.requireAuth(s.requireCSRF(s.handleChannelCreate)))
+	mux.HandleFunc("PUT /api/v1/channels/{id}", s.requireAuth(s.requireCSRF(s.handleChannelUpdate)))
+	mux.HandleFunc("DELETE /api/v1/channels/{id}", s.requireAuth(s.requireCSRF(s.handleChannelDelete)))
+	mux.HandleFunc("POST /api/v1/channels/{id}/test", s.requireAuth(s.requireCSRF(s.handleChannelTest)))
+	mux.HandleFunc("GET /api/v1/maintenance", s.requireAuth(s.handleMaintenance))
+	mux.HandleFunc("POST /api/v1/maintenance", s.requireAuth(s.requireCSRF(s.handleMaintenanceCreate)))
+	mux.HandleFunc("DELETE /api/v1/maintenance/{id}", s.requireAuth(s.requireCSRF(s.handleMaintenanceDelete)))
+
 	mux.HandleFunc("GET /api/", s.handleAPINotFound)
 	mux.Handle("GET /", web.Handler())
 

@@ -184,8 +184,8 @@ func (s *Store) nodeWhere(ctx context.Context, where string, args ...any) (*Node
 	return n, nil
 }
 
-// ListNodes returns all nodes ordered by name, each with its latest sample.
-func (s *Store) ListNodes(ctx context.Context) ([]NodeSummary, error) {
+// AllNodes returns every node without joining the latest sample.
+func (s *Store) AllNodes(ctx context.Context) ([]Node, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+nodeColumns+` FROM nodes ORDER BY name`)
 	if err != nil {
 		return nil, fmt.Errorf("list nodes: %w", err)
@@ -202,6 +202,15 @@ func (s *Store) ListNodes(ctx context.Context) ([]NodeSummary, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate nodes: %w", err)
+	}
+	return nodes, nil
+}
+
+// ListNodes returns all nodes ordered by name, each with its latest sample.
+func (s *Store) ListNodes(ctx context.Context) ([]NodeSummary, error) {
+	nodes, err := s.AllNodes(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	summaries := make([]NodeSummary, 0, len(nodes))

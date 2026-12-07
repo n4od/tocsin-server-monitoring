@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/tocsin-dev/tocsin/internal/agent"
+	"github.com/tocsin-dev/tocsin/internal/alerts"
 	"github.com/tocsin-dev/tocsin/internal/auth"
 	"github.com/tocsin-dev/tocsin/internal/config"
 	"github.com/tocsin-dev/tocsin/internal/ingest"
@@ -255,7 +256,17 @@ func serve(mode config.Mode, args []string) error {
 		Hour:         cfg.Retention.Hour.Duration(),
 	})
 
-	srv := server.New(cfg, logger, db, collectorAgent)
+	engine := alerts.New(db, logger, alerts.Options{
+		EvaluateEvery: cfg.Alerts.EvaluateEvery.Duration(),
+		OfflineAfter:  cfg.Hub.OfflineAfter.Duration(),
+		QuietHours:    cfg.Alerts.QuietHours,
+		DeadmanURL:    cfg.Alerts.DeadmanURL,
+		DeadmanEvery:  cfg.Alerts.DeadmanEvery.Duration(),
+		HubURL:        cfg.PublicURL,
+	})
+	engine.Run(ctx)
+
+	srv := server.New(cfg, logger, db, collectorAgent, engine)
 	if err := srv.Run(ctx); err != nil {
 		return err
 	}

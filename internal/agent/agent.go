@@ -236,6 +236,14 @@ func encode(snap *collector.Snapshot, agentVersion string) (ingest.NodeInfo, ing
 			WriteIOPS:  d.WriteIOPS,
 		})
 	}
+	for _, p := range snap.Processes {
+		sample.Processes = append(sample.Processes, ingest.Process{
+			PID:        p.PID,
+			Name:       p.Name,
+			CPUPercent: p.CPUPercent,
+			MemBytes:   p.MemBytes,
+		})
+	}
 	return node, sample
 }
 

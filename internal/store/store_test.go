@@ -27,8 +27,8 @@ func TestMigrateIsIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if version != "0005_auth" {
-		t.Fatalf("schema version = %q, want 0005_auth", version)
+	if version != "0007_alert_delivery" {
+		t.Fatalf("schema version = %q, want 0007_alert_delivery", version)
 	}
 
 	var tables int

@@ -21,6 +21,14 @@ import (
 	"github.com/shirou/gopsutil/v4/load"
 	"github.com/shirou/gopsutil/v4/mem"
 	psnet "github.com/shirou/gopsutil/v4/net"
+	psprocess "github.com/shirou/gopsutil/v4/process"
+)
+
+// Process limit for incident snapshots. Enough to answer "what was eating the
+// box at 03:12?" without turning the wire format into a process table.
+const (
+	maxProcesses   = 10
+	maxProcessScan = 2000
 )
 
 // Collector keeps the previous CPU counters needed for delta calculation.
@@ -32,6 +40,8 @@ type Collector struct {
 	prevNet     map[string]psnet.IOCountersStat
 	prevDiskIO  map[string]disk.IOCountersStat
 	prevRateAt  time.Time
+	prevProc    map[int32]float64
+	prevProcAt  time.Time
 }
 
 // New returns a ready Collector.
@@ -47,6 +57,7 @@ type Snapshot struct {
 	Disks         []Disk    `json:"disks"`
 	DiskIO        []DiskIO  `json:"disk_io"`
 	Networks      []Network `json:"networks"`
+	Processes     []Process `json:"processes,omitempty"`
 	UptimeSeconds uint64    `json:"uptime_seconds"`
 	Warnings      []string  `json:"warnings,omitempty"`
 }
@@ -125,6 +136,15 @@ type Network struct {
 	TxDrops   uint64  `json:"tx_drops"`
 	RxBps     float64 `json:"rx_bps"`
 	TxBps     float64 `json:"tx_bps"`
+}
+
+// Process is one of the busiest processes at collection time. CPU percentages
+// are relative to a single core, so a multithreaded process can exceed 100.
+type Process struct {
+	PID        int32   `json:"pid"`
+	Name       string  `json:"name"`
+	CPUPercent float64 `json:"cpu_pct"`
+	MemBytes   uint64  `json:"mem_bytes"`
 }
 
 // pseudoFilesystems are not worth storing or charting.
@@ -334,8 +354,74 @@ func (c *Collector) Collect(ctx context.Context) (*Snapshot, error) {
 	}
 
 	c.prevRateAt = now
+	if procs := c.collectProcesses(now); len(procs) > 0 {
+		snap.Processes = procs
+	}
 	snap.Warnings = warnings
 	return snap, nil
+}
+
+// collectProcesses returns the busiest processes by CPU (or memory on the
+// first sample, when no CPU delta exists yet). Failures are best-effort: an
+// unreadable process is skipped, not an error.
+func (c *Collector) collectProcesses(now time.Time) []Process {
+	procs, err := psprocess.Processes()
+	if err != nil {
+		return nil
+	}
+
+	elapsed := 0.0
+	if !c.prevProcAt.IsZero() {
+		elapsed = now.Sub(c.prevProcAt).Seconds()
+	}
+
+	current := make(map[int32]float64, len(procs))
+	out := make([]Process, 0, len(procs))
+	for _, p := range procs {
+		if len(current) >= maxProcessScan {
+			break
+		}
+		times, err := p.Times()
+		if err != nil {
+			continue
+		}
+		total := times.User + times.System
+		current[p.Pid] = total
+
+		name, err := p.Name()
+		if err != nil || name == "" {
+			continue
+		}
+
+		var cpu float64
+		if prev, ok := c.prevProc[p.Pid]; ok && elapsed > 0 && total >= prev {
+			cpu = (total - prev) / elapsed * 100
+		}
+		var mem uint64
+		if info, err := p.MemoryInfo(); err == nil && info != nil {
+			mem = info.RSS
+		}
+		out = append(out, Process{
+			PID:        p.Pid,
+			Name:       name,
+			CPUPercent: clamp(cpu, 0, 10000),
+			MemBytes:   mem,
+		})
+	}
+
+	c.prevProc = current
+	c.prevProcAt = now
+
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].CPUPercent != out[j].CPUPercent {
+			return out[i].CPUPercent > out[j].CPUPercent
+		}
+		return out[i].MemBytes > out[j].MemBytes
+	})
+	if len(out) > maxProcesses {
+		out = out[:maxProcesses]
+	}
+	return out
 }
 
 // busyPercent computes non-idle CPU time between two counter readings.

@@ -5,6 +5,7 @@
   import Login from "./lib/Login.svelte";
   import Setup from "./lib/Setup.svelte";
   import Account from "./lib/Account.svelte";
+  import Alerts from "./lib/Alerts.svelte";
   import { api, setCSRF, onUnauthorized } from "./lib/api.js";
 
   function parseHash() {
@@ -14,6 +15,9 @@
     }
     if (raw === "account") {
       return { view: "account" };
+    }
+    if (raw === "alerts") {
+      return { view: "alerts" };
     }
     return { view: "fleet" };
   }
@@ -27,6 +31,7 @@
   });
   let nodes = $state([]);
   let meta = $state(null);
+  let alertCounts = $state({ open_incidents: 0, acknowledged_incidents: 0, enabled_rules: 0 });
   let connected = $state(false);
   let healthy = $state(false);
   let source = null;
@@ -51,9 +56,14 @@
 
   async function loadData() {
     try {
-      const [list, info] = await Promise.all([api.nodes(), api.meta()]);
+      const [list, info, summary] = await Promise.all([
+        api.nodes(),
+        api.meta(),
+        api.alertSummary(),
+      ]);
       nodes = list.nodes ?? [];
       meta = info;
+      alertCounts = summary;
     } catch {
       /* auth handler or the next SSE frame will recover */
     }
@@ -104,7 +114,7 @@
     applyAuth({ ...data, authenticated: true, setup_required: false });
     startEvents();
     await loadData();
-    if (route.view === "node" || route.view === "account") {
+    if (route.view === "node" || route.view === "account" || route.view === "alerts") {
       window.location.hash = "#/";
     }
   }
@@ -150,8 +160,18 @@
 
     const checkHealth = () =>
       api.health().then(() => (healthy = true)).catch(() => (healthy = false));
+    const refreshCounts = () => {
+      if (!auth.authenticated) return;
+      api
+        .alertSummary()
+        .then((summary) => (alertCounts = summary))
+        .catch(() => {});
+    };
     checkHealth();
-    const healthTimer = setInterval(checkHealth, 20000);
+    const healthTimer = setInterval(() => {
+      checkHealth();
+      refreshCounts();
+    }, 20000);
 
     return () => {
       window.removeEventListener("hashchange", onHash);
@@ -181,7 +201,7 @@
             </span>
             <span class="font-mono text-[15px] font-semibold tracking-wide text-slate-100">tocsin</span>
             <span class="rounded-full border border-emerald-500/30 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-emerald-400">
-              M3
+              M4
             </span>
           </a>
 
@@ -193,6 +213,19 @@
                 : 'text-slate-500 hover:text-slate-300'}"
             >
               fleet
+            </a>
+            <a
+              href="#/alerts"
+              class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-[11px] transition {route.view === 'alerts'
+                ? 'bg-slate-800/70 text-slate-200'
+                : 'text-slate-500 hover:text-slate-300'}"
+            >
+              alerts
+              {#if alertCounts.open_incidents + alertCounts.acknowledged_incidents > 0}
+                <span class="rounded-full bg-rose-500/20 px-1.5 py-0.5 font-mono text-[9px] text-rose-300">
+                  {alertCounts.open_incidents + alertCounts.acknowledged_incidents}
+                </span>
+              {/if}
             </a>
             <a
               href="#/account"
@@ -251,6 +284,11 @@
           user={auth.user}
           onLogout={logout}
           onUserChanged={(user) => (auth = { ...auth, user })}
+        />
+      {:else if route.view === "alerts"}
+        <Alerts
+          {nodes}
+          onCountsChanged={(counts) => (alertCounts = counts)}
         />
       {:else}
         <section class="mb-7">

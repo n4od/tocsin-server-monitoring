@@ -470,7 +470,7 @@ func (c *Config) Validate() error {
 		}
 	}
 	if c.Alerts.QuietHours != "" {
-		if _, _, err := parseClockWindow(c.Alerts.QuietHours); err != nil {
+		if _, _, err := ParseClockWindow(c.Alerts.QuietHours); err != nil {
 			errs = append(errs, fmt.Errorf("alerts.quiet_hours: %w", err))
 		}
 	}

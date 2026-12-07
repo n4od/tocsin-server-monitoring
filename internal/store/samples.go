@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 
@@ -137,10 +138,51 @@ func (s *Store) Ingest(ctx context.Context, nodeID string, batch *ingest.Batch, 
 		}
 	}
 
+	if err := replaceNodeProcesses(ctx, tx, nodeID, batch.Samples); err != nil {
+		return stats, err
+	}
+
 	if err := tx.Commit(); err != nil {
 		return stats, fmt.Errorf("commit ingest: %w", err)
 	}
 	return stats, nil
+}
+
+// replaceNodeProcesses keeps the latest top-process snapshot for incident
+// context. Older replay batches must not overwrite a newer snapshot.
+func replaceNodeProcesses(ctx context.Context, tx *sql.Tx, nodeID string, samples []ingest.Sample) error {
+	var latest *ingest.Sample
+	for i := range samples {
+		if latest == nil || samples[i].TS >= latest.TS {
+			latest = &samples[i]
+		}
+	}
+	if latest == nil || len(latest.Processes) == 0 {
+		return nil
+	}
+
+	var existing int64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(collected_at), 0) FROM node_processes WHERE node_id = ?`,
+		nodeID).Scan(&existing); err != nil {
+		return fmt.Errorf("read process snapshot time: %w", err)
+	}
+	if latest.TS < existing {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM node_processes WHERE node_id = ?`, nodeID); err != nil {
+		return fmt.Errorf("clear process snapshot: %w", err)
+	}
+	for i, p := range latest.Processes {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO node_processes(node_id, pid, name, cpu_pct, mem_bytes, rank, collected_at)
+			 VALUES(?, ?, ?, ?, ?, ?, ?)`,
+			nodeID, p.PID, p.Name, p.CPUPercent, int64(p.MemBytes), i, latest.TS,
+		); err != nil {
+			return fmt.Errorf("insert process snapshot %d: %w", p.PID, err)
+		}
+	}
+	return nil
 }
 
 // SeriesQuery selects a history slice.

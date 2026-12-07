@@ -18,6 +18,12 @@ agent:
 hub:
   offline_after: 60s
 
+alerts:
+  evaluate_every: 15s
+  quiet_hours: ""
+  deadman_url: ""
+  deadman_every: 60s
+
 retention:
   raw: 48h
   minute: 720h

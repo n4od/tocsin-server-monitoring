@@ -108,19 +108,19 @@ are throttled.
 
 ---
 
-## v0.5.0 — Alerts and incidents (M4) ⬜
+## v0.5.0 — Alerts and incidents (M4) ✅
 
 Theme: the reason you installed it.
 
-- [ ] Rule engine: metric, operator, threshold, `for` duration, severity
-- [ ] Rules scoped globally, per node, or by label selector
-- [ ] Hysteresis, cooldown and auto-resolve to prevent flapping
-- [ ] Incidents with timeline; acknowledge and resolve actions
-- [ ] Incident snapshots: top processes, disk delta, network spike
-- [ ] Notification channels: Telegram, Discord, generic webhook
-- [ ] Test-send button, templated messages, retry with backoff
-- [ ] Quiet hours and maintenance windows
-- [ ] Dead-man's-switch heartbeat to an external endpoint
+- [x] Rule engine: metric, operator, threshold, `for` duration, severity
+- [x] Rules scoped globally, per node, or by label selector
+- [x] Hysteresis, cooldown and auto-resolve to prevent flapping
+- [x] Incidents with timeline; acknowledge and resolve actions
+- [x] Incident snapshots: top processes, disk delta, network spike
+- [x] Notification channels: Telegram, Discord, generic webhook
+- [x] Test-send button, templated messages, retry with backoff
+- [x] Quiet hours and maintenance windows
+- [x] Dead-man's-switch heartbeat to an external endpoint
 
 **Exit criteria:** stopping a test agent raises a "node offline" alert within
 two intervals and auto-resolves on return; a CPU rule fires only after its

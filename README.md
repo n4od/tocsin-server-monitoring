@@ -13,14 +13,16 @@ chart.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go 1.27+](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg)](go.mod)
 
-> **Status: v0.4.0 — authentication (M3).**
+> **Status: v0.5.0 — alerts and incidents (M4).**
 > Agents report to the hub over HTTP(S) with per-node bearer tokens and an
 > on-disk buffer that survives outages. Samples are stored in SQLite with raw,
 > minute and hour history plus retention. A Svelte dashboard shows the fleet
 > overview, live SSE-updated charts, CPU/memory/load/network/disk I/O per node,
-> and incident context — "what happened at 03:12?". The dashboard is now
-> protected by argon2id passwords, cookie sessions, CSRF tokens, optional TOTP
-> and login lockout. Alerts and incidents are the next milestone in
+> and incident context — "what happened at 03:12?". The dashboard is protected
+> by argon2id passwords, cookie sessions, CSRF tokens, optional TOTP and login
+> lockout. Threshold rules now open incidents with a timeline and a captured
+> snapshot, notify Telegram, Discord or a webhook, and respect quiet hours and
+> maintenance windows. Public status pages and backup/restore are next in
 > [ROADMAP.md](ROADMAP.md). Tocsin is not yet ready to be your only monitoring
 > system.
 >
@@ -51,13 +53,13 @@ to "is anything on fire?"
 
 ## Features
 
-**Working in v0.4.0 (M0–M3)**
+**Working in v0.5.0 (M0–M4)**
 
 - `hub`, `agent` and `all-in-one` modes in a single ~13 MB static binary
 - YAML + environment + flag configuration with strict validation
 - Embedded SQLite (WAL, pure Go driver) and versioned migrations
 - Host collector: CPU (total/per-core), load, RAM/swap, disks, disk I/O,
-  network counters, uptime
+  network counters, uptime, top processes
 - Agent → hub ingestion: gzip batches, per-node bearer tokens stored hashed,
   idempotent retries and a bounded on-disk spool for outages
 - History API with raw (10s), minute and hour resolutions, plus background
@@ -71,6 +73,13 @@ to "is anything on fire?"
   rate limiting/lockout and an audit log
 - Node enrollment, token rotation and removal from the dashboard, with a
   copy-paste agent config shown once
+- Threshold rules scoped fleet-wide, per node or by label; `for` windows,
+  hysteresis, cooldown and a built-in node-offline rule
+- Incidents with acknowledge/resolve, an immutable timeline and a snapshot of
+  top processes, disks, network and recent history
+- Telegram, Discord and generic webhook delivery with templates, test sends,
+  retry backoff, quiet hours, maintenance windows and a dead-man's-switch
+  heartbeat
 - `/healthz` probe, `tocsin health`, graceful shutdown, structured logs
 - Hardened systemd unit, one-line installer, multi-arch release pipeline,
   Docker image + Compose
@@ -78,8 +87,7 @@ to "is anything on fire?"
 
 **Next** — see [ROADMAP.md](ROADMAP.md)
 
-- Alerts: threshold rules, incidents, Telegram/Discord/webhook
-- Public status page and incident snapshots
+- Public status page
 - Backup/restore and production hardening
 
 ## Quick start

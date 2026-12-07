@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/tocsin-dev/tocsin/internal/alerts"
 	"github.com/tocsin-dev/tocsin/internal/auth"
 	"github.com/tocsin-dev/tocsin/internal/config"
 	"github.com/tocsin-dev/tocsin/internal/server"
@@ -66,7 +67,10 @@ func newBareEnv(t *testing.T, mutate ...func(*config.Config)) *testEnv {
 	}
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	srv := server.New(cfg, log, st, nil)
+	engine := alerts.New(st, log, alerts.Options{
+		OfflineAfter: cfg.Hub.OfflineAfter.Duration(),
+	})
+	srv := server.New(cfg, log, st, nil, engine)
 	ts := httptest.NewServer(srv.Handler())
 	t.Cleanup(ts.Close)
 
@@ -203,7 +207,7 @@ func TestHealthz(t *testing.T) {
 	if payload.Status != "ok" || payload.Database != "ok" {
 		t.Fatalf("unexpected health payload: %+v", payload)
 	}
-	if payload.Schema != "0005_auth" {
+	if payload.Schema != "0007_alert_delivery" {
 		t.Fatalf("schema = %q", payload.Schema)
 	}
 }

@@ -10,14 +10,16 @@ import (
 )
 
 // Version is the current wire protocol version. Bump it for breaking changes.
-const Version = 1
+// The hub accepts older agent versions so a fleet can be upgraded gradually.
+const Version = 2
 
 // Limits protect the hub from oversized or malformed batches.
 const (
-	MaxSamplesPerBatch  = 1000
-	MaxDisksPerSample   = 128
-	MaxNetsPerSample    = 128
-	MaxDiskIOsPerSample = 128
+	MaxSamplesPerBatch    = 1000
+	MaxDisksPerSample     = 128
+	MaxNetsPerSample      = 128
+	MaxDiskIOsPerSample   = 128
+	MaxProcessesPerSample = 16
 )
 
 // Batch is the JSON body posted to /api/v1/ingest.
@@ -53,6 +55,7 @@ type Sample struct {
 	Disks         []Disk    `json:"disks,omitempty"`
 	DiskIOs       []DiskIO  `json:"disk_io,omitempty"`
 	Networks      []Network `json:"networks,omitempty"`
+	Processes     []Process `json:"processes,omitempty"`
 }
 
 // Disk is one mounted filesystem.
@@ -94,6 +97,14 @@ type Network struct {
 	TxBps     float64 `json:"tx_bps"`
 }
 
+// Process is one of the busiest processes at sample time.
+type Process struct {
+	PID        int32   `json:"pid"`
+	Name       string  `json:"name"`
+	CPUPercent float64 `json:"cpu_pct"`
+	MemBytes   uint64  `json:"mem_bytes"`
+}
+
 // Sanitize truncates untrusted strings to safe lengths.
 func (n *NodeInfo) Sanitize() {
 	n.Hostname = clip(n.Hostname, 255)
@@ -107,8 +118,8 @@ func (n *NodeInfo) Sanitize() {
 // EnvelopeError reports whether the batch as a whole can be processed. Sample
 // level problems are handled by Validate.
 func (b *Batch) EnvelopeError() error {
-	if b.Version != Version {
-		return fmt.Errorf("unsupported version %d", b.Version)
+	if b.Version < 1 || b.Version > Version {
+		return fmt.Errorf("unsupported version %d (want 1-%d)", b.Version, Version)
 	}
 	if len(b.Samples) == 0 {
 		return errors.New("batch contains no samples")
@@ -181,6 +192,9 @@ func validateSample(s *Sample, futureLimit, oldLimit int64) string {
 	if len(s.DiskIOs) > MaxDiskIOsPerSample {
 		return "too many block devices"
 	}
+	if len(s.Processes) > MaxProcessesPerSample {
+		return "too many processes"
+	}
 	if !finite(s.CPUPercent) || !finite(s.Load1) || !finite(s.Load5) || !finite(s.Load15) {
 		return "non-finite host metric"
 	}
@@ -232,6 +246,22 @@ func validateSample(s *Sample, futureLimit, oldLimit int64) string {
 		}
 		if !finite(n.RxBps) || !finite(n.TxBps) || n.RxBps < 0 || n.TxBps < 0 {
 			return "network rate out of range"
+		}
+	}
+	for i := range s.Processes {
+		p := &s.Processes[i]
+		p.Name = clip(p.Name, 128)
+		if p.PID <= 0 {
+			return "process pid out of range"
+		}
+		if p.Name == "" {
+			return "process name is empty"
+		}
+		if p.MemBytes > math.MaxInt64 {
+			return "process memory out of range"
+		}
+		if !finite(p.CPUPercent) || p.CPUPercent < 0 || p.CPUPercent > 10000 {
+			return "process cpu out of range"
 		}
 	}
 	return ""

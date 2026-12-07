@@ -70,6 +70,35 @@ export const api = {
     });
     return request(`/api/v1/nodes/${encodeURIComponent(id)}/series?${q}`);
   },
+  alertSummary: () => request("/api/v1/alerts/summary"),
+  rules: () => request("/api/v1/rules"),
+  rule: (id) => request(`/api/v1/rules/${encodeURIComponent(id)}`),
+  createRule: (data) => request("/api/v1/rules", { method: "POST", body: data }),
+  updateRule: (id, data) =>
+    request(`/api/v1/rules/${encodeURIComponent(id)}`, { method: "PUT", body: data }),
+  deleteRule: (id) =>
+    request(`/api/v1/rules/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  incidents: (status = "open") =>
+    request(`/api/v1/incidents?status=${encodeURIComponent(status)}`),
+  incident: (id) => request(`/api/v1/incidents/${encodeURIComponent(id)}`),
+  ackIncident: (id) =>
+    request(`/api/v1/incidents/${encodeURIComponent(id)}/ack`, { method: "POST" }),
+  resolveIncident: (id) =>
+    request(`/api/v1/incidents/${encodeURIComponent(id)}/resolve`, { method: "POST" }),
+  channels: () => request("/api/v1/channels"),
+  createChannel: (data) =>
+    request("/api/v1/channels", { method: "POST", body: data }),
+  updateChannel: (id, data) =>
+    request(`/api/v1/channels/${encodeURIComponent(id)}`, { method: "PUT", body: data }),
+  deleteChannel: (id) =>
+    request(`/api/v1/channels/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  testChannel: (id) =>
+    request(`/api/v1/channels/${encodeURIComponent(id)}/test`, { method: "POST" }),
+  maintenance: () => request("/api/v1/maintenance"),
+  createMaintenance: (data) =>
+    request("/api/v1/maintenance", { method: "POST", body: data }),
+  deleteMaintenance: (id) =>
+    request(`/api/v1/maintenance/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
 
 // Ranges map to the coarsest resolution that keeps the chart readable while

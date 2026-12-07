@@ -52,6 +52,7 @@ are not surprised.
 | `internal/ingest` | Agent-to-hub wire format and validation |
 | `internal/store` | SQLite handle, migrations, queries, rollups, retention |
 | `internal/maintenance` | Presence, rollup and retention background jobs |
+| `internal/alerts` | Rule evaluation, incidents, notifications, dead-man heartbeat |
 | `internal/server` | HTTP routes, middleware, TLS, JSON |
 | `internal/web` | Embedded dashboard assets |
 | `internal/version` | Build metadata injected by ldflags |
@@ -113,6 +114,11 @@ Core tables:
 | `disk_samples_1m`, `disk_samples_1h` | Filesystem usage rollups |
 | `net_samples_1m`, `net_samples_1h` | Network throughput rollups |
 | `disk_io_samples_1m`, `disk_io_samples_1h` | Block-device throughput rollups |
+| `node_processes` | Latest top-process snapshot used in incident context |
+| `alert_rules`, `rule_state` | Threshold rules and their per-(rule, node) state machine |
+| `incidents`, `incident_events` | Fired alerts and their immutable timelines |
+| `notification_channels`, `notification_log` | Delivery destinations and per-incident delivery state |
+| `maintenance_windows` | Time-scoped notification suppression |
 
 Rough sizing: one sample row is ~80 bytes, plus one disk, one network and one
 block-device row. At 10s resolution that is about 8,640 samples/node/day, or
@@ -145,6 +151,24 @@ Current:
 | DELETE | `/api/v1/nodes/{id}` | Remove a node and its history; session + CSRF |
 | GET | `/api/v1/events` | SSE fleet updates (live stream); session auth |
 | GET | `/api/v1/audit` | Recent security audit entries; session auth |
+| GET | `/api/v1/alerts/summary` | Open/acknowledged incident and enabled-rule counts |
+| GET | `/api/v1/rules` | List rules with metric/operator metadata |
+| POST | `/api/v1/rules` | Create a rule; session + CSRF |
+| GET | `/api/v1/rules/{id}` | Read one rule; session auth |
+| PUT | `/api/v1/rules/{id}` | Update a rule; session + CSRF |
+| DELETE | `/api/v1/rules/{id}` | Delete a non-builtin rule; session + CSRF |
+| GET | `/api/v1/incidents` | List incidents (`status=open\|resolved\|all`) |
+| GET | `/api/v1/incidents/{id}` | Incident with timeline and snapshot; session auth |
+| POST | `/api/v1/incidents/{id}/ack` | Acknowledge an incident; session + CSRF |
+| POST | `/api/v1/incidents/{id}/resolve` | Resolve an incident; session + CSRF |
+| GET | `/api/v1/channels` | List delivery channels (secrets redacted) |
+| POST | `/api/v1/channels` | Create a channel; session + CSRF |
+| PUT | `/api/v1/channels/{id}` | Update a channel; session + CSRF |
+| DELETE | `/api/v1/channels/{id}` | Delete a channel; session + CSRF |
+| POST | `/api/v1/channels/{id}/test` | Send a test message; session + CSRF |
+| GET | `/api/v1/maintenance` | List maintenance windows; session auth |
+| POST | `/api/v1/maintenance` | Create a window; session + CSRF |
+| DELETE | `/api/v1/maintenance/{id}` | Delete a window; session + CSRF |
 | GET | `/api/v1/auth/status` | Setup/session state and CSRF token |
 | POST | `/api/v1/auth/setup` | First-run administrator bootstrap |
 | POST | `/api/v1/auth/login` | Password (+ optional TOTP) sign-in |
@@ -155,31 +179,50 @@ Current:
 | POST | `/api/v1/auth/totp/disable` | Disable TOTP; session + CSRF |
 | GET | `/` | Embedded dashboard (public shell; APIs are protected) |
 
-Planned: rules, incidents, channels.
-
 Middleware order is recover → access log → security headers → routes.
 Security headers include a strict CSP that only allows same-origin scripts and
 styles; inline scripts are not used. Every response carries a request ID that
 also appears in the log line, which makes correlating a browser error with a
 journal entry trivial.
 
-## Alert engine (design)
+## Alert engine
 
-The evaluator runs on a ticker (default 15s), independent of ingestion. Each
-rule keeps a small state machine:
+`internal/alerts` runs three independent loops started by `Engine.Run`: rule
+evaluation (`alerts.evaluate_every`, default 15s), notification dispatch
+(every 5s) and, when configured, the dead-man heartbeat
+(`alerts.deadman_every`). Each rule keeps a persisted state machine per node in
+`rule_state`:
 
 ```
-inactive ──threshold crossed──► pending (for N)
-pending  ──still crossed──────► firing ──notify──► incident open
-pending  ──recovered──────────► inactive
-firing   ──recovered──────────► resolved ──notify──► incident closed
+ok      ──threshold crossed──► pending (for N) ──still crossed──► firing
+ok/pending ──recovered────────► ok
+firing  ──recovered───────────► ok ──notify──► incident resolved
+firing  ──more violations─────► firing (refresh incident value)
 ```
 
-Hysteresis and cooldowns prevent flapping. Notification delivery is retried
-with backoff and recorded per channel. On firing, the hub captures an incident
-snapshot: top processes, disk utilisation deltas and a short window of
-network/CPU samples. That snapshot is what makes the incident view useful
-after the fact.
+`for` must elapse before an incident opens; `hysteresis` widens the recovery
+band so a value hovering at the threshold does not flap; `cooldown` suppresses
+a new incident immediately after a resolve. Evaluation is pure over the latest
+sample and device tables, which keeps the state machine unit-testable.
+
+When a rule fires the engine opens (or reuses) one active incident per
+`(rule, node)`, writes an `opened` event and captures a snapshot: latest
+sample, disks, networks, disk I/O, top processes and 15 minutes of raw
+history. Notification obligations are inserted into `notification_log` with a
+unique `(incident, channel, event)` key, so retries and restarts cannot send
+the same message twice. Failed deliveries back off 30s, 1m, 2m … up to an hour
+and stop after five attempts.
+
+Quiet hours (`alerts.quiet_hours`, local time) and active maintenance windows
+mark a delivery `skipped` rather than hiding the incident: the dashboard still
+shows it, ack/resolve still work, and a human can act on it in the morning.
+Generic webhooks receive a JSON body with the incident and a rendered message;
+Telegram and Discord use the same rendered template (`{{.Title}}`,
+`{{.Summary}}`, `{{.Severity}}`, …), which operators can override per channel.
+
+The built-in `node_offline` rule watches `last_seen_at` plus a configurable
+grace window, so it also fires before the presence job flips the node status
+and auto-resolves on the next report.
 
 A dead-man's switch sends a periodic heartbeat to an external endpoint so the
 absence of Tocsin is itself detectable.
@@ -206,7 +249,7 @@ absence of Tocsin is itself detectable.
 | Database locked | 5s busy timeout; a single writer prevents contention |
 | Disk full | Inserts fail; the hub logs an actionable error and keeps serving |
 | Certificate expiry | Built-in ACME renews; proxy mode is the operator's job |
-| Hub host dies | External heartbeat detects silence (M4) |
+| Hub host dies | External heartbeat detects silence (`alerts.deadman_url`) |
 
 Key trade-offs:
 

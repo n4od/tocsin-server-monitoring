@@ -33,6 +33,12 @@ agent:
 hub:
   offline_after: 60s      # silence before a node is marked offline
 
+alerts:
+  evaluate_every: 15s     # rule evaluation cadence
+  quiet_hours: ""         # e.g. "22:00-07:00" local time; incidents still record
+  deadman_url: ""         # external heartbeat URL, e.g. a healthchecks.io ping URL
+  deadman_every: 60s
+
 auth:
   session_ttl: 168h       # browser session lifetime
   bootstrap_ttl: 24h      # first-run setup token lifetime
