@@ -1,0 +1,13 @@
+.git
+.github
+bin
+tmp
+data
+coverage.out
+*.db
+*.db-shm
+*.db-wal
+web/node_modules
+web/.vite
+internal/web/dist
+docs

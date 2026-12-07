@@ -1,0 +1,97 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
+adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Project foundation (milestone M0): single Go binary with `hub`, `agent`,
+  `all-in-one`, `run`, `health` and `version` commands.
+- Configuration loader with YAML, `TOCSIN_*` environment variables, CLI
+  overrides, strict unknown-field rejection and validation.
+- Embedded SQLite (WAL, foreign keys) with a versioned migration runner and
+  the initial identity, audit and metrics schema.
+- Linux host collector: CPU total/per-core, load average, RAM/swap, mounted
+  filesystems, disk I/O, network counters, uptime and OS information.
+- Embedded status dashboard with live health, host snapshot and roadmap.
+- JSON API: `/healthz`, `/api/v1/meta`, `/api/v1/host`.
+- HTTP hardening: security headers, CSP, request IDs, panic recovery, access
+  logs, graceful shutdown and configurable TLS (files or ACME).
+- Hardened systemd unit and idempotent installer with SHA-256 checksum
+  verification.
+- Multi-stage distroless Dockerfile, Compose file and `tocsin health` probe.
+- GitHub Actions CI (format, vet, race tests, lint, cross-build matrix),
+  goreleaser configuration and release workflow.
+- Documentation: README, ROADMAP, CONTRIBUTING, SECURITY, architecture and
+  configuration reference.
+- Agent-to-hub ingestion (milestone M1): `POST /api/v1/ingest` accepts gzip
+  batches authenticated with per-node bearer tokens (SHA-256 hashes at rest).
+- Durable agent spool: samples are written one file at a time, bounded by
+  `agent.buffer_max_samples`, and retried with exponential backoff and jitter.
+- History API: `GET /api/v1/nodes`, `GET /api/v1/nodes/{id}` and
+  `GET /api/v1/nodes/{id}/series` with `raw`, `1m` and `1h` resolutions.
+- Background maintenance: minute/hour rollups (idempotent and backfilled after
+  downtime), retention of raw/minute/hour data, and offline status transitions.
+- Node management CLI: `tocsin node add`, `list`, `token` and `remove`.
+- All-in-one mode registers the local host automatically and writes samples
+  directly to the shared store.
+- Integration tests covering token auth, two-node isolation, idempotent replay,
+  binary spool recovery, rollup backfill and persistence across a store reopen.
+- New configuration keys: `agent.buffer_max_samples` and `hub.offline_after`.
+
+### Dashboard (milestone M2)
+
+- Svelte + Vite + Tailwind dashboard embedded into the binary via `embed.FS`.
+- Fleet overview with per-node status cards and live SSE updates
+  (`GET /api/v1/events`).
+- Node detail pages: CPU, memory, load, filesystem usage, disk I/O and network
+  rate charts (uPlot), with raw/1m/1h resolution and a time-range picker.
+- Host collector now measures disk and network throughput and IOPS for I/O
+  charts.
+- Migration `0004_io` adds network rate and block-device rollup tables.
+- Frontend build step in CI (`make web`) and Makefile.
+
+### Authentication and enrollment (milestone M3)
+
+- One-time administrator bootstrap: the hub prints a `setup_…` token to the
+  journal on every start until the first account exists; the token is stored
+  as a hash, expires, and is burned on use.
+- argon2id password hashing (64 MiB, 3 iterations, 2 lanes) with a 10-character
+  minimum and constant-time verification.
+- Cookie sessions with HttpOnly, SameSite=Lax, Secure behind TLS, absolute
+  expiry, token rotation on login and password change, and expired-session
+  cleanup by the maintenance loop.
+- Optional TOTP two-factor enrollment with replay protection.
+- CSRF synchronizer tokens on all state-changing dashboard APIs, plus
+  same-origin checks on login and setup.
+- Failed-login rate limiting per account/IP pair and per client address, with
+  lockout, `Retry-After`, and audit entries.
+- Audit log for bootstrap, sign-in/out, password changes, TOTP changes and node
+  enrollment/token rotation/removal.
+- Node enrollment from the dashboard, with labels and a one-time copy-paste
+  agent config; token rotation and node removal APIs.
+- Dashboard login, first-run setup and account pages (password, TOTP, audit).
+- New configuration keys: `auth.session_ttl`, `auth.bootstrap_ttl`,
+  `auth.login_max_attempts`, `auth.login_window` and `auth.lockout`.
+- Migration `0005_auth` adds session CSRF tokens and TOTP replay state.
+
+### Security
+
+- Dashboard sign-in is required for fleet, host, history, SSE and audit APIs.
+- Agent ingest still authenticates with per-node bearer tokens, independent of
+  dashboard sessions.
+- Release archives are published with SHA-256 checksums; the installer refuses
+  to install a binary whose checksum does not match.
+- The systemd unit runs as an unprivileged user with `ProtectSystem=strict`,
+  `NoNewPrivileges`, a syscall filter and a minimal capability set.
+
+## [0.1.0] - TBD
+
+First tagged release. Will be cut once milestone M0 is verified on Debian,
+Ubuntu and a Red Hat-family distribution.
+
+[Unreleased]: https://github.com/tocsin-dev/tocsin/commits/main
+[0.1.0]: https://github.com/tocsin-dev/tocsin/releases/tag/v0.1.0

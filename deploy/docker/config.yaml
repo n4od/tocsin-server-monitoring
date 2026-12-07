@@ -1,0 +1,24 @@
+# Container configuration. The image listens on all interfaces so Docker can
+# publish the port; only publish it on loopback or behind a reverse proxy.
+mode: all-in-one
+data_dir: /var/lib/tocsin
+listen: 0.0.0.0:8080
+log_level: info
+log_format: json
+
+# Automatic HTTPS is better handled by a reverse proxy in containers.
+tls:
+  enabled: false
+
+agent:
+  interval: 10s
+  request_timeout: 15s
+  buffer_max_samples: 8640
+
+hub:
+  offline_after: 60s
+
+retention:
+  raw: 48h
+  minute: 720h
+  hour: 8760h

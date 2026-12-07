@@ -1,0 +1,299 @@
+# Tocsin
+
+**Know when your servers are in trouble — and why.**
+
+Tocsin is a lightweight, self-hosted monitoring hub for your Linux fleet. One
+Go binary, SQLite, no YAML labyrinth. Agents on each server push metrics; the
+hub stores history, raises alerts to Telegram, Discord or a webhook, and
+captures the context around an incident instead of just drawing a line on a
+chart.
+
+[![CI](https://github.com/tocsin-dev/tocsin/actions/workflows/ci.yml/badge.svg)](https://github.com/tocsin-dev/tocsin/actions/workflows/ci.yml)
+[![Release](https://github.com/tocsin-dev/tocsin/actions/workflows/release.yml/badge.svg)](https://github.com/tocsin-dev/tocsin/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Go 1.27+](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg)](go.mod)
+
+> **Status: v0.4.0 — authentication (M3).**
+> Agents report to the hub over HTTP(S) with per-node bearer tokens and an
+> on-disk buffer that survives outages. Samples are stored in SQLite with raw,
+> minute and hour history plus retention. A Svelte dashboard shows the fleet
+> overview, live SSE-updated charts, CPU/memory/load/network/disk I/O per node,
+> and incident context — "what happened at 03:12?". The dashboard is now
+> protected by argon2id passwords, cookie sessions, CSRF tokens, optional TOTP
+> and login lockout. Alerts and incidents are the next milestone in
+> [ROADMAP.md](ROADMAP.md). Tocsin is not yet ready to be your only monitoring
+> system.
+>
+> ⚠️ **Use TLS before exposing the dashboard.** Sign-in is protected, but the
+> default listener is still `127.0.0.1:8080`. Terminate TLS with the built-in
+> ACME support or a reverse proxy, and keep the listener loopback-only until
+> then.
+
+---
+
+## Why another monitor?
+
+There are excellent tools in this space — Netdata, Beszel, Uptime Kuma,
+Zabbix, and the Prometheus/Grafana stack. Tocsin is not trying to beat them on
+metric cardinality or query language. It optimises for three things:
+
+1. **One binary, one command.** No external database, no JVM, no agent
+   package repository. `curl | sh` and you have a service.
+2. **Incident context, not just graphs.** When a rule fires, Tocsin keeps the
+   top processes, disk growth and network spike that were happening around
+   the event, so you can answer *"what happened at 03:12?"* in one click.
+3. **A fleet view that is pleasant to use.** Multi-node from day one, with a
+   dashboard that stays readable at 3am on a phone.
+
+If you need PromQL, histograms, or thousands of nodes, use Prometheus. Tocsin
+is for the person who owns five to fifty VPSes and wants a fast, honest answer
+to "is anything on fire?"
+
+## Features
+
+**Working in v0.4.0 (M0–M3)**
+
+- `hub`, `agent` and `all-in-one` modes in a single ~13 MB static binary
+- YAML + environment + flag configuration with strict validation
+- Embedded SQLite (WAL, pure Go driver) and versioned migrations
+- Host collector: CPU (total/per-core), load, RAM/swap, disks, disk I/O,
+  network counters, uptime
+- Agent → hub ingestion: gzip batches, per-node bearer tokens stored hashed,
+  idempotent retries and a bounded on-disk spool for outages
+- History API with raw (10s), minute and hour resolutions, plus background
+  rollups and retention (48h raw, 30d minute, 1y hour)
+- Node management: `tocsin node add|list|token|remove`
+- Offline detection from `last_seen_at`
+- Svelte dashboard with fleet overview, live SSE-updated charts, CPU/memory/
+  load, network rates, disk throughput and filesystem usage per node
+- Dashboard authentication: one-time administrator bootstrap, argon2id
+  passwords, rotating cookie sessions, CSRF tokens, optional TOTP, login
+  rate limiting/lockout and an audit log
+- Node enrollment, token rotation and removal from the dashboard, with a
+  copy-paste agent config shown once
+- `/healthz` probe, `tocsin health`, graceful shutdown, structured logs
+- Hardened systemd unit, one-line installer, multi-arch release pipeline,
+  Docker image + Compose
+- Race-tested unit tests and GitHub Actions CI
+
+**Next** — see [ROADMAP.md](ROADMAP.md)
+
+- Alerts: threshold rules, incidents, Telegram/Discord/webhook
+- Public status page and incident snapshots
+- Backup/restore and production hardening
+
+## Quick start
+
+### From source (development)
+
+Requires Go 1.27+.
+
+```bash
+git clone https://github.com/tocsin-dev/tocsin.git
+cd tocsin
+make run
+# open http://127.0.0.1:8080
+```
+
+On first run the hub prints a one-time setup token to the journal. Paste it
+into the dashboard to create the administrator account, then sign in.
+
+Or build a binary and run it anywhere:
+
+```bash
+make build
+./bin/tocsin all-in-one --data-dir ./tmp/data
+```
+
+### First sign-in
+
+```bash
+# find the one-time setup token printed at startup
+journalctl -u tocsin | grep "setup token"
+```
+
+Open the dashboard, paste the `setup_…` token, choose a username and a password
+of at least 10 characters. The token is valid until used or the hub restarts;
+each restart prints a fresh one while no administrator exists.
+
+### Installer (Linux, systemd)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tocsin-dev/tocsin/main/deploy/install.sh \
+  | sudo bash
+```
+
+The installer verifies the SHA-256 checksum, creates a `tocsin` system user,
+writes `/etc/tocsin/config.yaml`, installs a hardened systemd unit and starts
+the service on `127.0.0.1:8080`. It is idempotent, so re-running upgrades the
+binary.
+
+```bash
+sudo systemctl status tocsin
+sudo journalctl -u tocsin -f
+```
+
+### Add a monitored server (hub + agent)
+
+Enrol the node from the dashboard: **+ enrol node**, give it a name and
+optional labels, and copy the generated agent config. The token is shown
+**once**. From a shell on the hub you can do the same:
+
+```bash
+sudo -u tocsin tocsin node add web-1
+```
+
+Copy the printed token to the monitored server, install Tocsin, and set
+`/etc/tocsin/config.yaml`:
+
+```yaml
+mode: agent
+data_dir: /var/lib/tocsin
+
+agent:
+  hub_url: https://monitor.example.com
+  token: "tok_..."
+  interval: 10s
+```
+
+Restart the service. The node appears in `GET /api/v1/nodes` (and in the
+dashboard), and history is available from
+`GET /api/v1/nodes/web-1/series`. If the hub is unreachable, the agent keeps
+up to `agent.buffer_max_samples` samples on disk and retries with backoff.
+
+### Docker
+
+```bash
+docker compose up -d
+# or
+docker run -d --name tocsin \
+  -p 127.0.0.1:8080:8080 \
+  -v tocsin-data:/var/lib/tocsin \
+  ghcr.io/tocsin-dev/tocsin:latest
+```
+
+The container runs as a non-root user. Container metrics describe the
+container; for real host monitoring run the agent on the host via systemd.
+
+## Architecture
+
+```
+   VPS A ─ agent ─┐
+   VPS B ─ agent ─┤  HTTPS + per-node token (batched, gzip)
+   VPS C ─ agent ─┘            │
+                               ▼
+        ┌──────────────── Hub (one Go binary) ────────────────┐
+        │  ingest API → SQLite (WAL) → rollups/retention       │
+        │       │                                              │
+        │       ├── REST API + SSE ──────────────► browser UI  │
+        │       └── alert engine ──► Telegram/Discord/Webhook  │
+        └──────────────────────────────────────────────────────┘
+```
+
+| Mode | What runs | Use case |
+|---|---|---|
+| `all-in-one` | Hub + local collector | A single VPS, or a quick trial |
+| `hub` | API, UI, storage, alerts | Central monitoring server |
+| `agent` | Collector that reports to a hub | Every monitored server |
+
+See [docs/architecture.md](docs/architecture.md) for the data model, protocol
+sketch and design decisions.
+
+## Configuration
+
+Configuration lives in `/etc/tocsin/config.yaml`, `./tocsin.yaml`, or the path
+passed with `--config`. Precedence is **defaults → file → `TOCSIN_*` env →
+flags**.
+
+```yaml
+mode: all-in-one
+data_dir: /var/lib/tocsin
+listen: 127.0.0.1:8080
+
+log_level: info
+log_format: text
+
+tls:
+  enabled: true
+  acme: true
+  domain: monitor.example.com
+  email: admin@example.com
+
+agent:
+  hub_url: https://monitor.example.com
+  token: "from tocsin node add"
+  interval: 10s
+
+auth:
+  session_ttl: 168h
+  bootstrap_ttl: 24h
+  login_max_attempts: 5
+  login_window: 15m
+  lockout: 15m
+
+retention:
+  raw: 48h
+  minute: 720h
+  hour: 8760h
+```
+
+The full reference is in [docs/configuration.md](docs/configuration.md), and
+`deploy/config.example.yaml` is a commented starting point.
+
+## Security
+
+- Runs as an unprivileged system user with a hardened systemd sandbox
+- Agent tokens are generated with `tocsin node add` (or the enrollment UI) and
+  stored only as SHA-256 hashes; rotation revokes the previous token
+- Dashboard passwords use argon2id; sessions are HttpOnly, SameSite=Lax and
+  Secure behind TLS; state-changing requests require a CSRF token
+- Optional TOTP two-factor authentication with replay protection
+- Login attempts are rate limited per account and per client address, with
+  lockouts and audit entries
+- TLS via built-in ACME or behind Caddy/nginx
+- Signed releases and published SHA-256 checksums
+- No shell execution from the web UI
+
+Self-monitoring has a blind spot: if the VPS dies, its own dashboard cannot
+tell you. Run the hub on a separate host, or use the external heartbeat
+documented in the roadmap. To report a vulnerability, see
+[SECURITY.md](SECURITY.md).
+
+## Development
+
+```bash
+make test        # unit tests
+make test-race   # race detector
+make vet         # go vet
+make fmt         # gofmt
+make build       # bin/tocsin
+make run         # hub + collector on :8080
+```
+
+Project layout:
+
+```
+cmd/tocsin/            CLI entrypoint, node management and health probe
+internal/config/       config loading, merging, validation
+internal/collector/    host metric collection
+internal/agent/        collection loop, spool and uploader
+internal/auth/         agent tokens, argon2id, TOTP, sessions, bootstrap
+internal/ingest/       wire format and validation
+internal/store/        SQLite, migrations, queries, rollups, retention
+internal/maintenance/  background presence, rollup and retention jobs
+internal/server/       HTTP API, middleware, TLS
+internal/web/          embedded dashboard assets
+deploy/                installer, systemd unit, Docker files
+docs/                  architecture and configuration reference
+```
+
+Contributions are welcome — read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+## Roadmap
+
+Milestones, acceptance criteria and post-1.0 ideas live in
+[ROADMAP.md](ROADMAP.md). Changes are tracked in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Tocsin Contributors.
