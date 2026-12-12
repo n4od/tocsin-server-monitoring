@@ -73,7 +73,7 @@ changelog:
       - "Merge pull request"
 
 release:
-  draft: true
+  draft: false
   prerelease: auto
   footer: |
     **Install:** `curl -fsSL https://raw.githubusercontent.com/n4od/tocsin-server-monitoring/main/deploy/install.sh | sudo bash`
