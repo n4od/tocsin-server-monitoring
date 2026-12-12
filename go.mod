@@ -1,4 +1,4 @@
-module github.com/tocsin-dev/tocsin
+module github.com/n4od/tocsin-server-monitoring
 
 go 1.27.4
 

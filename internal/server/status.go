@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/store"
-	"github.com/tocsin-dev/tocsin/internal/version"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/version"
 )
 
 // statusCacheControl keeps the public page cheap to serve while staying fresh

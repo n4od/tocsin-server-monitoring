@@ -1,6 +1,6 @@
 [Unit]
 Description=Tocsin server monitoring
-Documentation=https://github.com/tocsin-dev/tocsin
+Documentation=https://github.com/n4od/tocsin-server-monitoring
 Wants=network-online.target
 After=network-online.target
 

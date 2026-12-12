@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
 )
 
 const maintenanceTimeout = 10 * time.Minute

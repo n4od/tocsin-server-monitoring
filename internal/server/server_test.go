@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/alerts"
-	"github.com/tocsin-dev/tocsin/internal/auth"
-	"github.com/tocsin-dev/tocsin/internal/config"
-	"github.com/tocsin-dev/tocsin/internal/server"
-	"github.com/tocsin-dev/tocsin/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/alerts"
+	"github.com/n4od/tocsin-server-monitoring/internal/auth"
+	"github.com/n4od/tocsin-server-monitoring/internal/config"
+	"github.com/n4od/tocsin-server-monitoring/internal/server"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
 )
 
 // testEnv is a hub with a bootstrapped administrator and a cookie-jar client.

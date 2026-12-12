@@ -2,7 +2,7 @@ name: tocsin
 
 services:
   tocsin:
-    image: ghcr.io/tocsin-dev/tocsin:latest
+    image: ghcr.io/n4od/tocsin-server-monitoring:latest
     container_name: tocsin
     restart: unless-stopped
     ports:

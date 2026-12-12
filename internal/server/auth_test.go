@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/auth"
-	"github.com/tocsin-dev/tocsin/internal/config"
-	"github.com/tocsin-dev/tocsin/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/auth"
+	"github.com/n4od/tocsin-server-monitoring/internal/config"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
 )
 
 func TestSetupIsOneShotAndCreatesSession(t *testing.T) {

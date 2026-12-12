@@ -124,7 +124,7 @@ Signature (requires [cosign](https://docs.sigstore.dev/cosign/installation/)):
 
 ```bash
 cosign verify-blob \
-  --certificate-identity-regexp 'https://github.com/tocsin-dev/tocsin/.github/workflows/release.yml@refs/tags/.*' \
+  --certificate-identity-regexp 'https://github.com/n4od/tocsin-server-monitoring/.github/workflows/release.yml@refs/tags/.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --bundle tocsin_0.6.0_checksums.txt.sigstore.json \
   tocsin_0.6.0_checksums.txt
@@ -138,9 +138,9 @@ syft convert tocsin_0.6.0_linux_amd64.tar.gz.sbom.json -o table
 jq '.packages[] | {name, version}' tocsin_0.6.0_linux_amd64.tar.gz.sbom.json
 ```
 
-Container images on `ghcr.io/tocsin-dev/tocsin` carry SBOM and provenance
+Container images on `ghcr.io/n4od/tocsin-server-monitoring` carry SBOM and provenance
 attestations; inspect them with
-`docker buildx imagetools inspect ghcr.io/tocsin-dev/tocsin:<version>`.
+`docker buildx imagetools inspect ghcr.io/n4od/tocsin-server-monitoring:<version>`.
 
 ## ACME verification
 

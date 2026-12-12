@@ -24,8 +24,8 @@ Requirements:
   metrics are Linux-first)
 
 ```bash
-git clone https://github.com/tocsin-dev/tocsin.git
-cd tocsin
+git clone https://github.com/n4od/tocsin-server-monitoring.git
+cd tocsin-server-monitoring
 make test
 make run
 ```
@@ -96,13 +96,13 @@ needed to make a feature clean, split it into its own PR.
 
 ## Renaming the module
 
-The project currently uses `github.com/tocsin-dev/tocsin` as its import path.
+The canonical import path is `github.com/n4od/tocsin-server-monitoring`.
 If you fork or publish under a different account, update it everywhere:
 
 ```bash
-go mod edit -module github.com/<you>/tocsin
-grep -rl 'github.com/tocsin-dev/tocsin' --include='*.go' . \
-  | xargs sed -i 's#github.com/tocsin-dev/tocsin#github.com/<you>/tocsin#g'
+go mod edit -module github.com/<you>/<repo>
+grep -rl 'github.com/n4od/tocsin-server-monitoring' --include='*.go' . \
+  | xargs sed -i 's#github.com/n4od/tocsin-server-monitoring#github.com/<you>/<repo>#g'
 ```
 
 Also update `deploy/install.sh` (`TOCSIN_REPO` default), `.goreleaser.yaml`,

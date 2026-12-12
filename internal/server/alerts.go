@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/alerts"
-	"github.com/tocsin-dev/tocsin/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/alerts"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
 )
 
 const (

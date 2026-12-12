@@ -13,7 +13,7 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
 )
 
 const defaultTemplate = `{{.Emoji}} [{{.Severity}}] {{.Title}}

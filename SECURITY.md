@@ -15,7 +15,7 @@ Tocsin is pre-1.0. Security fixes land on the latest release only.
 
 Use GitHub's private vulnerability reporting on the repository:
 
-<https://github.com/tocsin-dev/tocsin/security/advisories/new>
+<https://github.com/n4od/tocsin-server-monitoring/security/advisories/new>
 
 Please include:
 

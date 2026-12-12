@@ -20,13 +20,13 @@ import (
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 
-	"github.com/tocsin-dev/tocsin/internal/agent"
-	"github.com/tocsin-dev/tocsin/internal/alerts"
-	"github.com/tocsin-dev/tocsin/internal/auth"
-	"github.com/tocsin-dev/tocsin/internal/config"
-	"github.com/tocsin-dev/tocsin/internal/store"
-	"github.com/tocsin-dev/tocsin/internal/version"
-	"github.com/tocsin-dev/tocsin/internal/web"
+	"github.com/n4od/tocsin-server-monitoring/internal/agent"
+	"github.com/n4od/tocsin-server-monitoring/internal/alerts"
+	"github.com/n4od/tocsin-server-monitoring/internal/auth"
+	"github.com/n4od/tocsin-server-monitoring/internal/config"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/version"
+	"github.com/n4od/tocsin-server-monitoring/internal/web"
 )
 
 // Server is the hub HTTP application.

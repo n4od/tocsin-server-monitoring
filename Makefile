@@ -7,9 +7,9 @@ COMMIT  ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 DATE    ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 
 LDFLAGS := -s -w \
-	-X github.com/tocsin-dev/tocsin/internal/version.Version=$(VERSION) \
-	-X github.com/tocsin-dev/tocsin/internal/version.Commit=$(COMMIT) \
-	-X github.com/tocsin-dev/tocsin/internal/version.BuildDate=$(DATE)
+	-X github.com/n4od/tocsin-server-monitoring/internal/version.Version=$(VERSION) \
+	-X github.com/n4od/tocsin-server-monitoring/internal/version.Commit=$(COMMIT) \
+	-X github.com/n4od/tocsin-server-monitoring/internal/version.BuildDate=$(DATE)
 
 .PHONY: help build web web-dev web-deps run run-hub test test-race cover vet fmt fmt-check lint tidy clean release-snapshot loadtest fuzz
 

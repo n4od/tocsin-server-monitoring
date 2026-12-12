@@ -13,16 +13,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/agent"
-	"github.com/tocsin-dev/tocsin/internal/alerts"
-	"github.com/tocsin-dev/tocsin/internal/auth"
-	"github.com/tocsin-dev/tocsin/internal/config"
-	"github.com/tocsin-dev/tocsin/internal/ingest"
-	"github.com/tocsin-dev/tocsin/internal/logging"
-	"github.com/tocsin-dev/tocsin/internal/maintenance"
-	"github.com/tocsin-dev/tocsin/internal/server"
-	"github.com/tocsin-dev/tocsin/internal/store"
-	"github.com/tocsin-dev/tocsin/internal/version"
+	"github.com/n4od/tocsin-server-monitoring/internal/agent"
+	"github.com/n4od/tocsin-server-monitoring/internal/alerts"
+	"github.com/n4od/tocsin-server-monitoring/internal/auth"
+	"github.com/n4od/tocsin-server-monitoring/internal/config"
+	"github.com/n4od/tocsin-server-monitoring/internal/ingest"
+	"github.com/n4od/tocsin-server-monitoring/internal/logging"
+	"github.com/n4od/tocsin-server-monitoring/internal/maintenance"
+	"github.com/n4od/tocsin-server-monitoring/internal/server"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/version"
 )
 
 func main() {
@@ -101,7 +101,7 @@ Environment:
   Every setting can be overridden with TOCSIN_* variables, e.g.
   TOCSIN_LISTEN=0.0.0.0:8080, TOCSIN_AGENT_HUB_URL, TOCSIN_LOG_FORMAT.
 
-Docs: https://github.com/tocsin-dev/tocsin
+Docs: https://github.com/n4od/tocsin-server-monitoring
 `)
 }
 

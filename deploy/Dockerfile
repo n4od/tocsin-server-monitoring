@@ -23,9 +23,9 @@ ARG BUILD_DATE=unknown
 
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -ldflags "-s -w \
-      -X github.com/tocsin-dev/tocsin/internal/version.Version=${VERSION} \
-      -X github.com/tocsin-dev/tocsin/internal/version.Commit=${COMMIT} \
-      -X github.com/tocsin-dev/tocsin/internal/version.BuildDate=${BUILD_DATE}" \
+      -X github.com/n4od/tocsin-server-monitoring/internal/version.Version=${VERSION} \
+      -X github.com/n4od/tocsin-server-monitoring/internal/version.Commit=${COMMIT} \
+      -X github.com/n4od/tocsin-server-monitoring/internal/version.BuildDate=${BUILD_DATE}" \
     -o /out/tocsin ./cmd/tocsin
 
 # Prepare a data directory owned by the distroless nonroot user (65532).

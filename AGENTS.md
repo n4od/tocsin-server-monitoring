@@ -62,10 +62,11 @@ to get wrong.
 - Route registration uses Go 1.22 `ServeMux` patterns. Keep the `/api/`
   catch-all method-scoped (`GET /api/`); an all-method `/api/` conflicts with
   `GET /` and panics at startup.
-- The module path `github.com/tocsin-dev/tocsin` and repo/image slug are
-  placeholders. Renaming touches `go.mod`, Makefile, `.goreleaser.yaml`,
-  `deploy/Dockerfile`, `deploy/install.sh`, workflows and docs — follow
-  `CONTRIBUTING.md` rather than editing one file.
+- The canonical module path is `github.com/n4od/tocsin-server-monitoring` and
+  the repo/image slug is `n4od/tocsin-server-monitoring`; the product/binary
+  name stays `tocsin`. Renaming again touches `go.mod`, Makefile,
+  `.goreleaser.yaml`, `deploy/Dockerfile`, `deploy/install.sh`, workflows and
+  docs — follow `CONTRIBUTING.md` rather than editing one file.
 - Release archives must stay `tocsin_<ver>_linux_<arch>.tar.gz` with
   `tocsin_<ver>_checksums.txt`; `deploy/install.sh` depends on those exact
   names. Tags matching `v*` trigger goreleaser + GHCR publishing.

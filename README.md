@@ -8,8 +8,8 @@ hub stores history, raises alerts to Telegram, Discord or a webhook, and
 captures the context around an incident instead of just drawing a line on a
 chart.
 
-[![CI](https://github.com/tocsin-dev/tocsin/actions/workflows/ci.yml/badge.svg)](https://github.com/tocsin-dev/tocsin/actions/workflows/ci.yml)
-[![Release](https://github.com/tocsin-dev/tocsin/actions/workflows/release.yml/badge.svg)](https://github.com/tocsin-dev/tocsin/actions/workflows/release.yml)
+[![CI](https://github.com/n4od/tocsin-server-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/n4od/tocsin-server-monitoring/actions/workflows/ci.yml)
+[![Release](https://github.com/n4od/tocsin-server-monitoring/actions/workflows/release.yml/badge.svg)](https://github.com/n4od/tocsin-server-monitoring/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Go 1.27+](https://img.shields.io/badge/go-1.27%2B-00ADD8.svg)](go.mod)
 
@@ -107,8 +107,8 @@ to "is anything on fire?"
 Requires Go 1.27+.
 
 ```bash
-git clone https://github.com/tocsin-dev/tocsin.git
-cd tocsin
+git clone https://github.com/n4od/tocsin-server-monitoring.git
+cd tocsin-server-monitoring
 make run
 # open http://127.0.0.1:8080
 ```
@@ -137,7 +137,7 @@ each restart prints a fresh one while no administrator exists.
 ### Installer (Linux, systemd)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tocsin-dev/tocsin/main/deploy/install.sh \
+curl -fsSL https://raw.githubusercontent.com/n4od/tocsin-server-monitoring/main/deploy/install.sh \
   | sudo bash
 ```
 
@@ -187,7 +187,7 @@ docker compose up -d
 docker run -d --name tocsin \
   -p 127.0.0.1:8080:8080 \
   -v tocsin-data:/var/lib/tocsin \
-  ghcr.io/tocsin-dev/tocsin:latest
+  ghcr.io/n4od/tocsin-server-monitoring:latest
 ```
 
 The container runs as a non-root user. Container metrics describe the

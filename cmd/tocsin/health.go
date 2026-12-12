@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/config"
+	"github.com/n4od/tocsin-server-monitoring/internal/config"
 )
 
 // health implements `tocsin health`, a dependency-free liveness probe for

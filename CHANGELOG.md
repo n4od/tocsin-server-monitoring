@@ -156,5 +156,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 First tagged release. Will be cut once milestone M0 is verified on Debian,
 Ubuntu and a Red Hat-family distribution.
 
-[Unreleased]: https://github.com/tocsin-dev/tocsin/commits/main
-[0.1.0]: https://github.com/tocsin-dev/tocsin/releases/tag/v0.1.0
+[Unreleased]: https://github.com/n4od/tocsin-server-monitoring/commits/main
+[0.1.0]: https://github.com/n4od/tocsin-server-monitoring/releases/tag/v0.1.0

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tocsin-dev/tocsin/internal/config"
+	"github.com/n4od/tocsin-server-monitoring/internal/config"
 )
 
 func TestACMEUsesProductionDirectoryByDefault(t *testing.T) {

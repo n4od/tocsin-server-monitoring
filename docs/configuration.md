@@ -200,7 +200,7 @@ logs. Override anything with environment variables:
 ```yaml
 services:
   tocsin:
-    image: ghcr.io/tocsin-dev/tocsin:latest
+    image: ghcr.io/n4od/tocsin-server-monitoring:latest
     environment:
       TOCSIN_LOG_LEVEL: debug
       TOCSIN_LISTEN: 0.0.0.0:8080

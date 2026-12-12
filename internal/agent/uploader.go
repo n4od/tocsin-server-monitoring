@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/ingest"
+	"github.com/n4od/tocsin-server-monitoring/internal/ingest"
 )
 
 const (

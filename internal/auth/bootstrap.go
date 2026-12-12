@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
 )
 
 // Settings keys for the one-time first-run administrator token.

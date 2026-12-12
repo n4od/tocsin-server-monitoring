@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
 )
 
 // fleetEvent is the payload pushed over SSE. It mirrors the /api/v1/nodes

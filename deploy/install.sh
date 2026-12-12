@@ -2,7 +2,7 @@
 #
 # Tocsin installer for Debian/Ubuntu/RHEL-family Linux servers.
 #
-#   curl -fsSL https://raw.githubusercontent.com/tocsin-dev/tocsin/main/deploy/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/n4od/tocsin-server-monitoring/main/deploy/install.sh | sudo bash
 #
 # Options:
 #   --version vX.Y.Z   Install a specific release (default: latest)
@@ -12,7 +12,7 @@
 #
 set -euo pipefail
 
-REPO="${TOCSIN_REPO:-tocsin-dev/tocsin}"
+REPO="${TOCSIN_REPO:-n4od/tocsin-server-monitoring}"
 BIN="tocsin"
 SERVICE="tocsin"
 PREFIX="/usr/local"
@@ -41,7 +41,7 @@ Usage: install.sh [options]
 
 Environment:
   TOCSIN_VERSION     Same as --version
-  TOCSIN_REPO        GitHub repository (default: tocsin-dev/tocsin)
+  TOCSIN_REPO        GitHub repository (default: n4od/tocsin-server-monitoring)
 EOF
 }
 
@@ -180,7 +180,7 @@ log "Installing systemd unit"
 cat >"$SYSTEMD_DIR/$SERVICE.service" <<'EOF'
 [Unit]
 Description=Tocsin server monitoring
-Documentation=https://github.com/tocsin-dev/tocsin
+Documentation=https://github.com/n4od/tocsin-server-monitoring
 Wants=network-online.target
 After=network-online.target
 

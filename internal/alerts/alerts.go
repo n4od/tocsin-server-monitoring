@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tocsin-dev/tocsin/internal/config"
-	"github.com/tocsin-dev/tocsin/internal/store"
+	"github.com/n4od/tocsin-server-monitoring/internal/config"
+	"github.com/n4od/tocsin-server-monitoring/internal/store"
 )
 
 // Supported metrics. Device-scoped metrics use rule.Target to select a mount,
