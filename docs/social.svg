@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Tocsin: know when your servers are in trouble and why">
+  <!--
+    GitHub social preview card.
+    Editorial poster: oversized wordmark, one accent rule, one line, a faint
+    mark on the right. Upload docs/social.png in the repository settings.
+    Tokens from web/src/app.css. Render: python scripts/render.py docs/social.svg
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070b10"/>
+      <stop offset="1" stop-color="#04070a"/>
+    </linearGradient>
+    <radialGradient id="glowGreen">
+      <stop offset="0" stop-color="#4dd8b0" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#4dd8b0" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#16202b"/>
+    </pattern>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#dots)" opacity="0.35"/>
+  <ellipse cx="300" cy="120" rx="560" ry="340" fill="url(#glowGreen)"/>
+
+  <!-- faint mark -->
+  <circle cx="1010" cy="300" r="230" fill="none" stroke="#1e2936" stroke-opacity="0.55"/>
+  <circle cx="1010" cy="300" r="170" fill="none" stroke="#4dd8b0" stroke-width="3" stroke-opacity="0.10"/>
+  <circle cx="1010" cy="300" r="44" fill="#4dd8b0" fill-opacity="0.12"/>
+
+  <!-- editorial lockup -->
+  <text x="72" y="250" fill="#e6edf3" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="150" font-weight="700" letter-spacing="-6">tocsin</text>
+  <rect x="76" y="282" width="420" height="5" fill="#4dd8b0"/>
+
+  <text x="72" y="356" fill="#8b98a5" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="34" font-weight="600" letter-spacing="-0.4">Know when your servers</text>
+  <text x="72" y="400" fill="#e6edf3" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="34" font-weight="600" letter-spacing="-0.4">are in trouble — and why.</text>
+
+  <!-- pills -->
+  <rect x="72" y="470" width="130" height="30" rx="15" fill="#4dd8b0" fill-opacity="0.14" stroke="#4dd8b0" stroke-opacity="0.35"/>
+  <text x="137" y="490" fill="#4dd8b0" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" letter-spacing="0.7" text-anchor="middle">SELF-HOSTED</text>
+  <rect x="216" y="470" width="70" height="30" rx="15" fill="none" stroke="#1e2936"/>
+  <text x="251" y="490" fill="#8b98a5" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" letter-spacing="0.7" text-anchor="middle">MIT</text>
+  <rect x="300" y="470" width="100" height="30" rx="15" fill="none" stroke="#1e2936"/>
+  <text x="350" y="490" fill="#8b98a5" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" letter-spacing="0.7" text-anchor="middle">v0.6.0</text>
+
+  <text x="72" y="612" fill="#6b7885" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="15" letter-spacing="0.2">github.com/n4od/tocsin-server-monitoring  ·  one binary  ·  SQLite  ·  alerts</text>
+</svg>

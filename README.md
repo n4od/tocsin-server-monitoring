@@ -9,6 +9,8 @@ messages you (Telegram, Discord or a webhook) when something looks wrong.
 Everything is in **one small program**. There is no database server to install
 and nothing else to run. You can be up and running in a couple of minutes.
 
+![Tocsin fleet dashboard](docs/banner.png)
+
 [![CI](https://github.com/n4od/tocsin-server-monitoring/actions/workflows/ci.yml/badge.svg)](https://github.com/n4od/tocsin-server-monitoring/actions/workflows/ci.yml)
 [![Release](https://github.com/n4od/tocsin-server-monitoring/actions/workflows/release.yml/badge.svg)](https://github.com/n4od/tocsin-server-monitoring/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -82,6 +84,8 @@ curl -fsSL https://raw.githubusercontent.com/n4od/tocsin-server-monitoring/main/
 
 The installer downloads the latest release, checks it, creates a `tocsin` user,
 writes the config, and starts the service.
+
+![One-command install](docs/install.png)
 
 > **This needs systemd** (the service manager on Ubuntu, Debian, Rocky, Alma…).
 > If you instead see *"System has not been booted with systemd"*, see
@@ -174,6 +178,20 @@ The server appears in the dashboard within a few seconds.
 > Prefer the command line? On the dashboard server run
 > `sudo -u tocsin tocsin node add web-1` — it prints the token to paste into the
 > agent config.
+
+## How it works
+
+Tocsin is two small pieces that ship in the same binary:
+
+- **Agent** — runs on every server you want to watch. It collects CPU, memory,
+  disk and network, and sends them to the hub.
+- **Hub** — receives the data, stores the history in one SQLite file, runs the
+  alert rules, and serves the dashboard.
+
+On a single server, `all-in-one` runs both together. With more servers, run the
+hub on one machine and the agent everywhere else.
+
+![How Tocsin works: agents report to the hub, which stores history and sends alerts](docs/architecture.png)
 
 ## What's inside the dashboard
 

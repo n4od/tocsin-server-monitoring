@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-label="Tocsin architecture: agents report to one hub over HTTPS with per-node tokens; the hub stores history in SQLite, serves the dashboard over SSE and sends alerts">
+  <!--
+    README diagram: how Tocsin works.
+    Agents collect, the hub stores and evaluates, the operator is alerted.
+    Tokens from web/src/app.css. Render: python scripts/render.py docs/architecture.svg
+  -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070b10"/>
+      <stop offset="1" stop-color="#04070a"/>
+    </linearGradient>
+    <radialGradient id="glowGreen">
+      <stop offset="0" stop-color="#4dd8b0" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#4dd8b0" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#16202b"/>
+    </pattern>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#dots)" opacity="0.35"/>
+  <ellipse cx="780" cy="120" rx="700" ry="420" fill="url(#glowGreen)"/>
+
+  <!-- header -->
+  <circle cx="88" cy="76" r="16" fill="none" stroke="#4dd8b0" stroke-width="2.5"/>
+  <circle cx="88" cy="76" r="5" fill="#4dd8b0"/>
+  <text x="114" y="88" fill="#e6edf3" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="32" font-weight="600" letter-spacing="-0.6">tocsin</text>
+
+  <rect x="1276" y="54" width="244" height="32" rx="16" fill="#4dd8b0" fill-opacity="0.14" stroke="#4dd8b0" stroke-opacity="0.30"/>
+  <text x="1398" y="76" fill="#4dd8b0" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="700" letter-spacing="0.7" text-anchor="middle">ONE BINARY · SQLITE</text>
+
+  <text x="80" y="190" fill="#e6edf3" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="46" font-weight="700" letter-spacing="-1">How it works.</text>
+  <text x="80" y="226" fill="#8b98a5" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="17">Agents collect, the hub stores and evaluates, and you get alerted.</text>
+
+  <!-- agents -->
+  <rect x="80" y="300" width="320" height="120" rx="16" fill="#0b1219" stroke="#1e2936"/>
+  <text x="100" y="328" fill="#64748b" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" letter-spacing="0.7">AGENT</text>
+  <text x="100" y="358" fill="#e6edf3" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="18" font-weight="600">web-1</text>
+  <text x="100" y="382" fill="#64748b" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12">cpu · memory · disk · network</text>
+  <text x="100" y="404" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10">every 10s · spooled on disk</text>
+  <circle cx="364" cy="324" r="4" fill="#4dd8b0"/>
+
+  <rect x="80" y="450" width="320" height="120" rx="16" fill="#0b1219" stroke="#1e2936"/>
+  <text x="100" y="478" fill="#64748b" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" letter-spacing="0.7">AGENT</text>
+  <text x="100" y="508" fill="#e6edf3" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="18" font-weight="600">db-1</text>
+  <text x="100" y="532" fill="#64748b" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12">cpu · memory · disk · network</text>
+  <text x="100" y="554" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10">every 10s · spooled on disk</text>
+  <circle cx="364" cy="474" r="4" fill="#4dd8b0"/>
+
+  <rect x="80" y="600" width="320" height="120" rx="16" fill="#0b1219" stroke="#1e2936"/>
+  <text x="100" y="628" fill="#64748b" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" letter-spacing="0.7">AGENT</text>
+  <text x="100" y="658" fill="#e6edf3" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="18" font-weight="600">cache-1</text>
+  <text x="100" y="682" fill="#64748b" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="12">cpu · memory · disk · network</text>
+  <text x="100" y="704" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10">offline · last report 4m ago</text>
+  <circle cx="364" cy="624" r="4" fill="#ff6b6b"/>
+
+  <!-- agents to hub -->
+  <line x1="400" y1="360" x2="554" y2="470" stroke="#1e2936" stroke-width="1.5"/>
+  <polygon points="556,472 545,468 551,458" fill="#1e2936"/>
+  <line x1="400" y1="510" x2="554" y2="510" stroke="#1e2936" stroke-width="1.5"/>
+  <polygon points="556,510 545,505 545,515" fill="#1e2936"/>
+  <line x1="400" y1="660" x2="554" y2="550" stroke="#1e2936" stroke-width="1.5"/>
+  <polygon points="556,548 545,552 551,562" fill="#1e2936"/>
+  <text x="408" y="548" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10">HTTPS + token · gzip</text>
+
+  <!-- browser over SSE -->
+  <rect x="560" y="236" width="360" height="92" rx="14" fill="#0b1219" stroke="#1e2936"/>
+  <text x="584" y="274" fill="#e6edf3" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="14" font-weight="600">browser dashboard</text>
+  <text x="584" y="298" fill="#8b98a5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11">live SSE · charts · history</text>
+  <line x1="740" y1="328" x2="740" y2="380" stroke="#1e2936" stroke-dasharray="5 5"/>
+  <polygon points="740,380 735,370 745,370" fill="#1e2936"/>
+  <text x="750" y="358" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10">SSE</text>
+
+  <!-- hub -->
+  <rect x="560" y="380" width="360" height="260" rx="18" fill="#0b1219" stroke="#1e2936"/>
+  <rect x="560" y="380" width="360" height="4" rx="2" fill="#4dd8b0" fill-opacity="0.7"/>
+  <text x="584" y="412" fill="#64748b" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" letter-spacing="0.7">HUB</text>
+  <text x="584" y="444" fill="#e6edf3" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="18" font-weight="600">one Go binary</text>
+  <text x="584" y="480" fill="#8b98a5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="13">ingest API · bearer tokens</text>
+  <text x="584" y="508" fill="#8b98a5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="13">SQLite (WAL) · raw + 1m + 1h</text>
+  <text x="584" y="536" fill="#8b98a5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="13">rollups · retention</text>
+  <text x="584" y="564" fill="#8b98a5" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="13">alert engine · incident snapshots</text>
+  <line x1="584" y1="588" x2="896" y2="588" stroke="#1e2936"/>
+  <text x="584" y="612" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10">listens on 127.0.0.1:8080 by default</text>
+
+  <!-- hub to notifications -->
+  <line x1="920" y1="510" x2="1176" y2="510" stroke="#1e2936" stroke-width="1.5"/>
+  <polygon points="1178,510 1167,505 1167,515" fill="#1e2936"/>
+  <text x="940" y="498" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10">on fire</text>
+
+  <rect x="1180" y="380" width="340" height="260" rx="18" fill="#0b1219" stroke="#1e2936"/>
+  <text x="1204" y="412" fill="#64748b" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="10" font-weight="600" letter-spacing="0.7">NOTIFY</text>
+  <circle cx="1212" cy="464" r="4" fill="#4dd8b0"/>
+  <text x="1224" y="468" fill="#e6edf3" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="14">Telegram</text>
+  <circle cx="1212" cy="504" r="4" fill="#60a5fa"/>
+  <text x="1224" y="508" fill="#e6edf3" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="14">Discord</text>
+  <circle cx="1212" cy="544" r="4" fill="#f0b429"/>
+  <text x="1224" y="548" fill="#e6edf3" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="14">Webhook</text>
+  <text x="1204" y="590" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11">retries · quiet hours · maintenance</text>
+
+  <!-- caption and footer -->
+  <text x="80" y="790" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="13">collect → store → evaluate → notify · one process, one database file</text>
+  <line x1="80" y1="816" x2="1520" y2="816" stroke="#1e2936"/>
+  <text x="80" y="850" fill="#6b7885" font-family="Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14" letter-spacing="0.2">github.com/n4od/tocsin-server-monitoring  ·  one binary  ·  SQLite  ·  no external database</text>
+  <text x="1520" y="850" fill="#4b5563" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="14" text-anchor="end">v0.6.0</text>
+</svg>
