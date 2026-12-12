@@ -2,9 +2,9 @@
 
 **Know when your servers are in trouble — and why.**
 
-Tocsin is a free, open-source way to keep an eye on your Linux servers. It
-watches CPU, memory, disk and network, keeps a history of what happened, and
-messages you (Telegram, Discord or a webhook) when something looks wrong.
+Tocsin is a free, open-source way to keep an eye on your servers. It watches
+CPU, memory, disk and network, keeps a history of what happened, and messages
+you (Telegram, Discord or a webhook) when something looks wrong.
 
 Everything is in **one small program**. There is no database server to install
 and nothing else to run. You can be up and running in a couple of minutes.
@@ -50,8 +50,10 @@ and nothing else to run. You can be up and running in a couple of minutes.
 
 ## What you need
 
-- A Linux computer to run the dashboard (any cheap VPS works). It can also
+- A server or VPS to run the dashboard — any cheap one works, and it can
   monitor itself.
+- An agent on each server you want to watch. Agents run on Linux (Ubuntu,
+  Debian, Rocky, Alma, Fedora and similar systemd-based distributions).
 - Nothing else. Docker is optional.
 
 You do **not** need to know how to code to use Tocsin.
@@ -61,7 +63,7 @@ You do **not** need to know how to code to use Tocsin.
 | Your situation | Use |
 |---|---|
 | Easiest, any system | [Docker](#option-1--docker-easiest) |
-| Normal Linux server (Ubuntu, Debian, Rocky…) | [One-line installer](#option-2--one-line-installer-recommended-on-linux) |
+| A normal server (Ubuntu, Debian, Rocky…) | [One-line installer](#option-2--one-line-installer-recommended) |
 | You want to build it yourself | [From source](#option-3--from-source) |
 
 ### Option 1 — Docker (easiest)
@@ -74,9 +76,9 @@ docker run -d --name tocsin -p 127.0.0.1:8080:8080 -v tocsin-data:/var/lib/tocsi
 
 Done. Now jump to [Open the dashboard](#open-the-dashboard).
 
-### Option 2 — One-line installer (recommended on Linux)
+### Option 2 — One-line installer (recommended)
 
-Run this on your Linux server:
+Run this on your server:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/n4od/tocsin-server-monitoring/main/deploy/install.sh | sudo bash
